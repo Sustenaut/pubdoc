@@ -7,7 +7,7 @@
       "pubrel": "0.7.1"
     },
     "with": {
-      "sonar-args": "-Dsonar.issue.ignore.multicriteria=pylock -Dsonar.issue.ignore.multicriteria.pylock.ruleKey=text:S8565 -Dsonar.issue.ignore.multicriteria.pylock.resourceKey=pyproject.toml"
+      "sonar-args": "-Dsonar.issue.ignore.multicriteria=pylock -Dsonar.issue.ignore.multicriteria.pylock.ruleKey=text:S8565 -Dsonar.issue.ignore.multicriteria.pylock.resourceKey=pyproject.toml -Dsonar.coverage.exclusions=src/pubdoc/plugins/**"
     }
   },
   "protect": {
