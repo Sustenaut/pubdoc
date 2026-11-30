@@ -52,7 +52,7 @@ jobs:
     permissions:
       contents: read
       pull-requests: read
-    with: {"sonar-args": "-Dsonar.issue.ignore.multicriteria=pylock -Dsonar.issue.ignore.multicriteria.pylock.ruleKey=text:S8565 -Dsonar.issue.ignore.multicriteria.pylock.resourceKey=pyproject.toml", "reports": "sonar.python.coverage.reportPaths=*.xml sonar.javascript.lcov.reportPaths=lcov.info", "layout": "-Dsonar.sources=src -Dsonar.tests=tests"}
+    with: {"sonar-args": "-Dsonar.issue.ignore.multicriteria=pylock -Dsonar.issue.ignore.multicriteria.pylock.ruleKey=text:S8565 -Dsonar.issue.ignore.multicriteria.pylock.resourceKey=pyproject.toml -Dsonar.coverage.exclusions=src/pubdoc/plugins/**", "reports": "sonar.python.coverage.reportPaths=*.xml sonar.javascript.lcov.reportPaths=lcov.info", "layout": "-Dsonar.sources=src -Dsonar.tests=tests"}
     secrets: { SONAR_TOKEN: '${{ secrets.SONAR_TOKEN }}' }
 
   # The one check a ruleset requires: it passes only when every job

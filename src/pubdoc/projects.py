@@ -39,7 +39,7 @@ NOT_DOCS = {SHARED, BUILD, VERSIONS, "node_modules"}
 # Directories a search without git never enters.
 SKIPPED = {BUILD, "node_modules", ".git", ".venv", "_build"}
 NAME_PATTERN = "^[a-z0-9][a-z0-9-]*$"
-TEMPLATE_PATTERN = "^(?:[a-z0-9][a-z0-9-]*|[^/].*/.*)$"
+TEMPLATE_PATTERN = "^[^/].*/.*$"
 READERS = ("named", "signed-in", "public")  # narrowest first
 
 
@@ -104,11 +104,11 @@ class Doc:
 
     def template(self, layout: str) -> str | None:
         """The template doc.yml's `templates` gives `layout`, as project.yml
-        would name it: a name pubdoc carries, or a path relative to the
-        project's directory (a doc.yml's path is relative to the doc's)."""
+        would give it: a path relative to the project's directory (a
+        doc.yml's path is relative to the doc's)."""
         template = self.config.get("templates", {}).get(layout)
-        if not template or not is_path(template):
-            return template
+        if not template:
+            return None
         relative = os.path.relpath((self.path / template).resolve(), self.project.path.resolve())
         return relative if "/" in relative else f"./{relative}"
 
@@ -174,19 +174,23 @@ class Project:
     def name(self) -> str:
         return self.config.get("project", self.path.name)
 
-    def template_dir(self, template: str) -> Path | None:
-        """A local template's directory, or None for a template pubdoc carries."""
-        return (self.path / template).resolve() if is_path(template) else None
+    def template_dir(self, template: str) -> Path:
+        """A layout's template directory: its path is relative to the project's."""
+        return (self.path / template).resolve()
 
     def shared_dir(self, part: str) -> Path | None:
         spec = self.config.get("parts", {}).get(part, {})
         return self.path / spec["starts-from"] if "starts-from" in spec else None
 
 
-def is_path(template: str) -> bool:
-    """A layout's template is a path in the repository when it holds a /,
-    and the name of a template pubdoc carries when it does not."""
-    return "/" in template
+def template_path_hint(given: str, base: str) -> str:
+    """Why `given` is not a template: pubdoc carries none, so a template is
+    always a directory of the repository, by a path relative to `base` that
+    holds a / and does not start with one."""
+    if "/" not in given:
+        return (f"{given!r} is not a template directory: give a path relative to the {base} "
+                f"(./templates/{given}); pubdoc carries no templates since 0.7.0")
+    return f"{given!r} is not a path relative to the {base}: it must not start with /"
 
 
 # Finding projects --------------------------------------------------------
@@ -279,8 +283,7 @@ def describe(error) -> str:
     elif error.validator == "pattern" and error.validator_value == NAME_PATTERN:
         message = f"{error.instance!r} is not a name: use lowercase letters, digits and hyphens"
     elif error.validator == "pattern" and error.validator_value == TEMPLATE_PATTERN:
-        message = (f"{error.instance!r} is neither a template name nor a path relative to the "
-                   "project (a path holds a /, and does not start with one)")
+        message = template_path_hint(str(error.instance), "project")
     elif error.validator == "pattern" and str(error.validator_value).startswith("^shared/"):
         message = f"{error.instance!r} is not shared/<name>"
     elif error.validator == "propertyNames":
@@ -343,19 +346,16 @@ def check(project: Project) -> tuple[list[Problem], list[str]]:
             else:
                 problems.extend(overrides(shared, {part}, variants))
 
-    templates = registry.templates()
     for name, spec in layouts.items():
         where = f"layouts.{name}"
         if spec["part"] not in parts:
             problems.append(Problem(file, f"{where}.part: {missing('part', spec['part'], parts)}"))
-        if "template" in spec and is_path(spec["template"]):
+        if "template" in spec:
             if found := local_template_problem(project, spec["template"]):
                 problems.append(Problem(file, f"{where}.template: {found}"))
             elif spec["format"] not in registry.TEMPLATE_FORMATS:
                 problems.append(Problem(file, f"{where}.format: {spec['template']} makes "
                                         f"{', '.join(registry.TEMPLATE_FORMATS)}, not {spec['format']}"))
-        elif "template" in spec and spec["template"] not in templates:
-            problems.append(Problem(file, f"{where}.template: {missing('template', spec['template'], templates)}"))
         elif "exporter" in spec and spec["exporter"] not in registry.EXPORTERS:
             problems.append(Problem(file, f"{where}.exporter: "
                                     f"{missing('exporter', spec['exporter'], registry.EXPORTERS)}"))
@@ -490,15 +490,15 @@ def doc_template_problems(doc: Doc, file: Path) -> list[Problem]:
         if "template" not in layouts[layout]:
             found.append(Problem(file, f"{where}: {layout} is made by an exporter, not a template"))
             continue
+        if "/" not in given or given.startswith("/"):
+            found.append(Problem(file, f"{where}: {template_path_hint(given, 'doc')}"))
+            continue
         template = doc.template(layout)
-        if is_path(template):
-            if problem := local_template_problem(doc.project, template):
-                if problem.startswith(f"{template} "):
-                    # Named as the doc.yml gives it, not as the project would.
-                    problem = given + problem[len(template):]
-                found.append(Problem(file, f"{where}: {problem}"))
-        elif template not in registry.templates():
-            found.append(Problem(file, f"{where}: {missing('template', given, registry.templates())}"))
+        if problem := local_template_problem(doc.project, template):
+            if problem.startswith(f"{template} "):
+                # Named as the doc.yml gives it, not as the project would.
+                problem = given + problem[len(template):]
+            found.append(Problem(file, f"{where}: {problem}"))
     return found
 
 

@@ -37,8 +37,10 @@ WHEEL_URL = "https://github.com/Sustenaut/pubdoc/releases/download/v{version}/pu
 # The launcher's pin, one requirement line beside it, where pubrules's nightly
 # moves it to pubdoc's latest release like any other release wheel pin.
 PIN = "requirements-pubdoc.txt"
-# Inside a doc's build/: pubdoc's templates, and the staged sources Curvenote builds.
-TEMPLATES, SOURCES = "templates", "src"
+# Inside a doc's build/: pubdoc's MyST plugins, and the staged sources Curvenote builds.
+PLUGINS, SOURCES = "plugins", "src"
+# The example template new-project copies into a new project, as templates/plain.
+EXAMPLE_TEMPLATE = Path("templates") / "plain"
 IGNORE_ALL = "# Written by pubdoc: everything here is built, never committed.\n*\n"
 
 
@@ -97,10 +99,10 @@ def mirror(wanted: dict[Path, bytes], target: Path) -> Path:
     return target
 
 
-def install_templates(target: Path) -> Path:
-    """Make `target` hold exactly this release's templates and plugins."""
+def packaged(directory: str) -> dict[Path, bytes]:
+    """Every file of one of pubdoc's package data directories, by its path in it."""
     wanted: dict[Path, bytes] = {}
-    stack = [(resources.files("pubdoc") / "templates", Path())]
+    stack = [(resources.files("pubdoc") / directory, Path())]
     while stack:
         node, prefix = stack.pop()
         for child in node.iterdir():
@@ -108,7 +110,12 @@ def install_templates(target: Path) -> Path:
                 stack.append((child, prefix / child.name))
             else:
                 wanted[prefix / child.name] = child.read_bytes()
-    return mirror(wanted, target)
+    return wanted
+
+
+def install_plugins(target: Path) -> Path:
+    """Make `target` hold exactly this release's MyST plugins."""
+    return mirror(packaged("plugins"), target)
 
 
 def curvenote(*args: str) -> list[str]:
@@ -264,15 +271,13 @@ def myst_config(doc: Doc, root: Path, toc: list[Path], renders: list[Render],
     exports each render. An export through the table of contents, not one
     naming its `article:`, nests a part's headings under its title (# is a
     level-2 heading), as the templates expect."""
-    templates = os.path.relpath(doc.path / BUILD / TEMPLATES, root)
-    plugins = [str(Path(templates) / "annotations.mjs")]
+    installed = os.path.relpath(doc.path / BUILD / PLUGINS, root)
+    plugins = [str(Path(installed) / "annotations.mjs")]
     # pub-plugin.mjs needs the repository's publets-local.json, found upwards.
     if any((d / "publets-local.json").is_file() for d in [doc.path, *doc.path.parents]):
-        plugins.insert(0, str(Path(templates) / "pub-plugin.mjs"))
+        plugins.insert(0, str(Path(installed) / "pub-plugin.mjs"))
     exports = [{"format": "typst",
-                "template": (os.path.relpath(local, root)
-                             if (local := doc.project.template_dir(r.spec["template"]))
-                             else str(Path(templates) / r.spec["template"])),
+                "template": os.path.relpath(doc.project.template_dir(r.spec["template"]), root),
                 "output": os.path.relpath(r.typst_source, root)}
                for r in renders]
     project = {"plugins": plugins, "toc": [{"file": str(f)} for f in toc], "exports": exports}
@@ -320,7 +325,7 @@ def stage_site(doc: Doc) -> Path:
 def prepare(doc: Doc) -> Path:
     out = doc.path / BUILD
     write_if_changed(out / ".gitignore", IGNORE_ALL.encode())
-    return install_templates(out / TEMPLATES)
+    return install_plugins(out / PLUGINS)
 
 
 def build(doc: Doc, typst: str, variant: str | None = None, layout: str | None = None,
@@ -331,7 +336,7 @@ def build(doc: Doc, typst: str, variant: str | None = None, layout: str | None =
     renders = doc.renders(variant, layout)
     if not renders:
         return f"{doc.label} has nothing to build for {variant or 'any variant'} and {layout or 'any layout'}"
-    templates = prepare(doc)
+    plugins = prepare(doc)
     for src, group in stage(doc, renders, date).items():
         if subprocess.call(curvenote("build", "--typst"), cwd=src) != 0:
             return f"curvenote build failed for {doc.label}"
@@ -347,7 +352,7 @@ def build(doc: Doc, typst: str, variant: str | None = None, layout: str | None =
             r.output.parent.mkdir(parents=True, exist_ok=True)
             with r.output.open("w", encoding="utf-8") as out:
                 # In the doc's directory, so pub-plugin.mjs finds the repo's publets.
-                if subprocess.call([node, str(templates / "linkedin-text.mjs"), str(r.source)],
+                if subprocess.call([node, str(plugins / "linkedin-text.mjs"), str(r.source)],
                                    cwd=doc.path, stdout=out) != 0:
                     return f"the linkedin exporter failed for {r.source}"
             print(f"built {projects.shown(r.output)}")
@@ -629,7 +634,7 @@ def cmd_linkedin(args: argparse.Namespace) -> int:
         die(f"{args.index} does not exist")
     node = need("node", "install Node.js (https://nodejs.org)")
     with tempfile.TemporaryDirectory(prefix="pubdoc-") as scratch:
-        script = install_templates(Path(scratch)) / "linkedin-text.mjs"
+        script = install_plugins(Path(scratch)) / "linkedin-text.mjs"
         return subprocess.call([node, str(script), str(source)])
 
 
@@ -642,7 +647,7 @@ parts:
 variants:
   default: {{audience: Everyone}}
 layouts:
-  main-pdf: {{part: main, template: lapreprint-typst, format: pdf}}
+  main-pdf: {{part: main, template: ./{template}, format: pdf}}
 review:
   - step: checks
     automatic: [build]
@@ -668,10 +673,18 @@ def cmd_new_project(args: argparse.Namespace) -> int:
         die(f"{name!r} is not a project name: use lowercase letters, digits and hyphens")
     (path / "draft").mkdir(parents=True, exist_ok=True)
     (path / projects.PROJECT_FILE).write_text(
-        NEW_PROJECT.format(name=name, purpose=args.purpose), encoding="utf-8")
+        NEW_PROJECT.format(name=name, purpose=args.purpose, template=EXAMPLE_TEMPLATE.as_posix()),
+        encoding="utf-8")
     if not (path / "draft" / "main.md").exists():
         (path / "draft" / "main.md").write_text(NEW_DOC.format(name=name), encoding="utf-8")
-    print(f"wrote {args.path}/{projects.PROJECT_FILE} and a first doc, {args.path}/draft/main.md")
+    # The project's own copy of pubdoc's example template, left alone when it is there already.
+    template = path / EXAMPLE_TEMPLATE
+    if not template.exists():
+        for rel, data in packaged("example-template").items():
+            (template / rel).parent.mkdir(parents=True, exist_ok=True)
+            (template / rel).write_bytes(data)
+    print(f"wrote {args.path}/{projects.PROJECT_FILE}, a first doc, {args.path}/draft/main.md, "
+          f"and its template, {args.path}/{EXAMPLE_TEMPLATE.as_posix()}")
     return 0
 
 

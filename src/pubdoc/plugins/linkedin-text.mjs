@@ -3,8 +3,9 @@
 //
 //   ./pubdoc linkedin cv/index.md > linkedin.txt
 //
-// which runs this file from the repo's .pubdoc/templates/, in the repo's
-// root, so pub-plugin.mjs finds that repo's publets-local.json.
+// which runs a copy of this file beside pub-plugin.mjs, in the current
+// directory (pubdoc build: the doc's), so pub-plugin.mjs finds the repo's
+// publets-local.json upwards from there.
 //
 // Reads the same index.md the PDF is built from, resolves {pub} tags via
 // the shared publet registry, and prints (1) a deduplicated skills list

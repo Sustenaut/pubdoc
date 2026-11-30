@@ -1,5 +1,6 @@
-"""The names a project.yml may use: pubdoc's templates, exporters,
-checkers and places.
+"""The names a project.yml may use: pubdoc's exporters, checkers and
+places. Templates are not among them: a layout's template is a directory of
+the repository that uses it.
 
 A project only picks and configures these; what each one does lives in
 pubdoc. Checkers and places are declared before they are implemented, so a
@@ -10,7 +11,6 @@ says which are not implemented yet, and does not fail for them.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from importlib import resources
 
 
 @dataclass(frozen=True)
@@ -24,7 +24,7 @@ EXPORTERS: dict[str, tuple[str, ...]] = {
     "linkedin": ("text",),
 }
 
-# Every template pubdoc carries is a Typst template: it makes a PDF.
+# pubdoc builds Typst templates: each makes a PDF.
 TEMPLATE_FORMATS = ("pdf",)
 
 CHECKERS: dict[str, Plugin] = {
@@ -38,13 +38,6 @@ PLACES: dict[str, Plugin] = {
     "storage": Plugin("storage.sustenaut.eu, with a link in the doc's versions"),
     "pub": Plugin("pub.sustenaut.eu"),
 }
-
-
-def templates() -> list[str]:
-    """The templates this release carries: each a directory with a template.yml."""
-    root = resources.files("pubdoc") / "templates"
-    return sorted(child.name for child in root.iterdir()
-                  if child.is_dir() and (child / "template.yml").is_file())
 
 
 def formats(layout: dict) -> tuple[str, ...]:

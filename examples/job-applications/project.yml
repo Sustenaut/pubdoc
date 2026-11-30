@@ -13,8 +13,8 @@ variants:
   engineering: {audience: Hiring managers for software roles}
   research: {audience: Research and R&D groups}
 layouts:
-  letter-pdf: {part: letter, template: cv-sidebar, format: pdf}
-  cv-pdf: {part: cv, template: cv-sidebar, format: pdf}
+  letter-pdf: {part: letter, template: ./templates/plain, format: pdf}
+  cv-pdf: {part: cv, template: ./templates/plain, format: pdf}
   cv-linkedin: {part: cv, exporter: linkedin, format: text}
 review:
   - step: checks

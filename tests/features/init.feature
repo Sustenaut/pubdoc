@@ -21,6 +21,22 @@ Feature: pubdoc init sets a repository up to run this release
     Then it succeeds
     And "notes/project.yml" contains "purpose: Meeting notes"
     And "notes/draft/main.md" exists
+    And "notes/project.yml" contains "template: ./templates/plain"
+    And "notes/templates/plain/template.yml" is pubdoc's example template's
+
+  Scenario: new-project keeps a template the project has already
+    Given the file "notes/templates/plain/template.typ" reads "mine"
+    When I run pubdoc "new-project" "notes"
+    Then it succeeds
+    And "notes/templates/plain/template.typ" contains "mine"
+    And "notes/templates/plain/template.yml" does not exist
+
+  Scenario: The example project checks with a copy of pubdoc's example template
+    Given the example project
+    When I run pubdoc "check"
+    Then it succeeds
+    And "job-applications/templates/plain/template.yml" is pubdoc's example template's
+    And "job-applications/templates/plain/template.typ" is pubdoc's example template's
 
   Scenario: new-project leaves an existing project alone
     Given the file "notes/project.yml" reads "project: notes"

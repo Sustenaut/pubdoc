@@ -40,7 +40,7 @@ Feature: pubdoc check validates every document project in a repository
       purpose: Notes
       parts: {note: {required: true}}
       variants: {all: {audience: Everyone}}
-      layouts: {note-pdf: {part: note, template: lapreprint-typst, format: pdf}}
+      layouts: {note-pdf: {part: note, template: ../../../job-applications/templates/plain, format: pdf}}
       """
     And the file "nested/deeper/notes/one/note.md" reads "# One"
     And the file "ignored/project.yml" reads "not: [valid"
@@ -64,7 +64,7 @@ Feature: pubdoc check validates every document project in a repository
     Examples:
       | old                                  | new                                                       | message                                                      |
       | purpose: Win                         | aim: Win                                                  | 'purpose' is a required property                             |
-      | exporter: linkedin, format: text     | exporter: linkedin, template: cv-sidebar, format: text    | layouts.cv-linkedin: needs a template or an exporter, and not both |
+      | exporter: linkedin, format: text     | exporter: linkedin, template: ./templates/plain, format: text | layouts.cv-linkedin: needs a template or an exporter, and not both |
       | \n    human: {reviewers: 1}          | \n    # no sign-off                                          | review.1: needs automatic checkers, a human sign-off, or both |
       | research: {audience                  | Research: {audience                                       | variants: 'Research' is not a name                           |
       | format: text                         | format: docx                                              | layouts.cv-linkedin.format: 'docx' is not one of             |
@@ -81,10 +81,10 @@ Feature: pubdoc check validates every document project in a repository
     Examples:
       | old                                | new                                | message                                                                  |
       | {part: letter,                     | {part: lettr,                      | layouts.letter-pdf.part: no part 'lettr' (cv, letter, webpage)           |
-      | template: cv-sidebar               | template: cv-side                  | layouts.letter-pdf.template: no template 'cv-side' (charged-ieee, cv-sidebar, lapreprint-typst) |
+      | letter, template: ./templates/plain | letter, template: ./templates/plan | layouts.letter-pdf.template: no directory job-applications/templates/plan |
       | exporter: linkedin                 | exporter: twitter                  | layouts.cv-linkedin.exporter: no exporter 'twitter' (linkedin)           |
       | exporter: linkedin, format: text   | exporter: linkedin, format: pdf    | layouts.cv-linkedin.format: linkedin makes text, not pdf                 |
-      | part: cv, template: cv-sidebar, format: pdf | part: cv, template: cv-sidebar, format: html | layouts.cv-pdf.format: cv-sidebar makes pdf, not html     |
+      | part: cv, template: ./templates/plain, format: pdf | part: cv, template: ./templates/plain, format: html | layouts.cv-pdf.format: ./templates/plain makes pdf, not html |
       | cv-pdf, cv-linkedin]               | cv-pdf, cv-web]                    | publish[0].layouts: no layout 'cv-web'                                   |
       | readers: named                     | variants: [marketing]\n    readers: named | publish[0].variants: no variant 'marketing' (engineering, research) |
       | place: storage                     | place: dropbox                     | publish[0].place: no place 'dropbox' (pub, storage)                      |

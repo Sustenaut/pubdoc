@@ -1,8 +1,7 @@
 Feature: A doc can render a layout with a template of its own
   A doc.yml's `templates` gives a layout the doc keeps, one a template
-  renders, another template for that doc alone: a name pubdoc carries, or
-  a template directory of the repository by a path relative to the doc's
-  directory. Every other doc keeps the project's template. check holds it
+  renders, another template for that doc alone: a template directory of
+  the repository, by a path relative to the doc's directory. Every other doc keeps the project's template. check holds it
   to project.yml's rules for templates.
 
   Background:
@@ -26,13 +25,8 @@ Feature: A doc can render a layout with a template of its own
     When I run pubdoc "build" "job-applications"
     Then it succeeds
     And "job-applications/acme/build/src/acme.letter/myst.yml" contains "template: ../../../../templates/plain"
-    And "job-applications/globex/build/src/globex.letter/myst.yml" contains "template: ../../templates/cv-sidebar"
+    And "job-applications/globex/build/src/globex.letter/myst.yml" contains "template: ../../../../templates/plain"
     And typst compiled "job-applications/acme/build/engineering/letter-pdf/main.typ" to "job-applications/acme/build/engineering/letter-pdf.pdf"
-
-  Scenario: A doc may name another template pubdoc carries
-    Given the file "job-applications/acme/doc.yml" reads "templates: {cv-pdf: lapreprint-typst}"
-    When I run pubdoc "check"
-    Then it succeeds
 
   Scenario Outline: A doc's template is held to project.yml's rules
     Given the file "job-applications/acme/doc.yml" reads "<doc>"
@@ -46,6 +40,7 @@ Feature: A doc can render a layout with a template of its own
       | templates: {letter-pdf: ../templates/nothing}               | templates.letter-pdf: no directory job-applications/templates/nothing |
       | templates: {letter-pdf: ../../templates/bare}               | templates.letter-pdf: templates/bare has no template.yml        |
       | templates: {letter-pdf: ../../../outside}                   | templates.letter-pdf: ../../../outside is outside the repository |
-      | templates: {letter-pdf: cv-side}                            | templates.letter-pdf: no template 'cv-side'                     |
+      | templates: {letter-pdf: cv-side}                            | templates.letter-pdf: 'cv-side' is not a template directory: give a path relative to the doc (./templates/cv-side) |
+      | templates: {letter-pdf: /templates/plain}                   | templates.letter-pdf: '/templates/plain' is not a path relative to the doc |
       | templates: {cv-linkedin: ../templates/plain}                | templates.cv-linkedin: cv-linkedin is made by an exporter       |
       | {layouts: [cv-pdf], templates: {letter-pdf: ../templates/plain}} | templates.letter-pdf: no layout 'letter-pdf'               |

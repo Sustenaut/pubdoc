@@ -7,7 +7,7 @@ build-backend = "setuptools.build_meta"
 # package imported and the command are pubdoc.
 name = "pubdocrules"
 version = "0.6.0"
-description = "Build, preview and approve MyST documents as Typst PDFs, with a shared template library and publet links."
+description = "Build, preview and approve MyST documents as Typst PDFs, with publet links; each repository keeps its own Typst templates."
 readme = "README.md"
 license = "Apache-2.0"
 license-files = ["LICENSE"]
@@ -27,7 +27,7 @@ pubdoc = "pubdoc.cli:main"
 where = ["src"]
 
 [tool.setuptools.package-data]
-pubdoc = ["templates/*", "templates/*/*", "schema/*", "fonts/*"]
+pubdoc = ["plugins/*", "example-template/*", "schema/*", "fonts/*"]
 
 # `make functional` measures the suite, the `pubdoc` processes it starts
 # included, into coverage/coverage.xml for SonarQube Cloud.
