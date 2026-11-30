@@ -1,6 +1,6 @@
 // Shared MyST plugin for the verdict-coded annotation scheme (see
-// AGENTS.md, "Annotation scheme"). Referenced by any doc's myst.yml via
-// `project.plugins: [../.pubdoc/templates/annotations.mjs]`.
+// AGENTS.md, "Annotation scheme"). pubdoc build copies it into each doc's
+// build/plugins/ and lists it in every myst.yml it writes.
 //
 // Provides four inline roles - {true}, {partial}, {false}, {neutral} -
 // each taking a short, stable NAME (not a number) as their body, e.g.:

@@ -1,0 +1,17 @@
+jtex: v1
+kind: typst
+title: Plain
+description: >
+  pubdoc's example template: the doc's title and date, then its content in
+  New Computer Modern. `pubdoc new-project` copies it into a new project's
+  templates/plain, where it is the project's own to change.
+template: template.typ
+files:
+  - template.typ
+version: 0.1.0
+license: Apache-2.0
+doc:
+  - id: title
+    required: true
+  - id: date
+    required: false

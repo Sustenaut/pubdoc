@@ -72,6 +72,8 @@ def calls(tmp_path) -> list[tuple[str, str, str]]:
 
 
 EXAMPLES = Path(__file__).resolve().parent.parent / "examples"
+# pubdoc's example template, as the package carries it.
+EXAMPLE_TEMPLATE = Path(__file__).resolve().parent.parent / "src" / "pubdoc" / "example-template"
 
 
 @given("the example project")
@@ -138,6 +140,13 @@ def run_pubdoc(repo, run, env, args, where):
 @then(parsers.parse('"{path}" exists'))
 def exists(repo, path):
     assert (repo / path).exists(), f"{path} does not exist"
+
+
+@then(parsers.parse('"{path}" is pubdoc\'s example template\'s'))
+def is_example_template(repo, path):
+    """The file has the bytes of the example template's file of that name."""
+    assert (repo / path).read_bytes() == (EXAMPLE_TEMPLATE / Path(path).name).read_bytes(), \
+        f"{path} is not the example template's {Path(path).name}"
 
 
 @then(parsers.parse('"{path}" does not exist'))

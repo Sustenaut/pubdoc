@@ -1,0 +1,4 @@
+{
+  "category": "added",
+  "change": "pubdoc new-project writes the project's own copy of pubdoc's example template, <project>/templates/plain (title, date, content), unless one is there, and its first layout uses ./templates/plain"
+}

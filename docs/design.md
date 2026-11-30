@@ -1,11 +1,15 @@
 # How pubdoc works
 
-The design notes behind pubdoc's command, templates and plugins, and the
-MyST and Typst behaviour they work around. Paths are written as a
-consumer repository sees them: `./pubdoc` is the launcher `pubdoc init`
-writes, and `build/templates/...` is where each doc's build finds the
-templates the command copies in. In this repository the templates live in
-`src/pubdoc/templates/`.
+The design notes behind pubdoc's command and plugins, the Typst templates
+repositories keep, and the MyST and Typst behaviour they work around.
+Paths are written as a consumer repository sees them: `./pubdoc` is the
+launcher `pubdoc init` writes, and `build/plugins/...` is where each doc's
+build finds the plugins the command copies in. In this repository the
+plugins live in `src/pubdoc/plugins/` and the example template in
+`src/pubdoc/example-template/`. pubdoc carries no other template: since
+0.7.0 each repository keeps the templates its layouts use (Sustenaut/docs
+keeps cv-sidebar, lapreprint-typst and charged-ieee in its projects'
+`templates/`), so a layout change is a content change, not a release.
 
 ## Why a separate tool instead of extending `review-builder` itself
 
@@ -37,7 +41,6 @@ The schema is pubdoc's (`src/pubdoc/schema/`, JSON Schema 2020-12,
 validated with `jsonschema`), so the generic part is public and a private
 repository holds only content and its configuration. `projects.py` loads
 and checks projects; `registry.py` holds the names a project may pick:
-templates (every directory under `templates/` with a `template.yml`),
 exporters, checkers and places. Checkers and places are declared before
 they run, so a project can say now which review steps and places it will
 use; `check` notes that they are not implemented rather than failing.
@@ -61,20 +64,20 @@ Choices the model settles beyond the plan:
   `public`); and review steps that keep every project step in order, with
   at least its checkers and its human reviewers, plus steps of its own.
 - **Formats a layout can make** come from its template or exporter: every
-  template pubdoc carries is Typst, so makes `pdf`; `linkedin` makes
+  template pubdoc builds is Typst, so makes `pdf`; `linkedin` makes
   `text`. `html` is in the schema but nothing makes it yet, so `check`
   refuses an `html` layout until something does.
-- **Local templates.** A layout's `template` holding a `/` is a path,
+- **Templates are the repository's.** A layout's `template` is a path,
   relative to the project's directory, to a template directory of the
-  repository; a bare name is one pubdoc carries. A `/` is the rule because
-  no carried template's name can hold one, so the two never collide, and
-  `./mine` and `../templates/mine` both read as paths. `check` refuses a
+  repository, and must hold a `/` (`./templates/mine`,
+  `../templates/mine`): a bare name is what pubdoc carried before 0.7.0,
+  so `check` refuses one and says which path to write. `check` refuses a
   path outside the git work tree (anywhere is allowed outside one), a
   directory without `template.yml` (without it, myst-templates takes the
   path for the name of a template to download; see "A real pitfall" below)
   and any kind but `typst`. `build` points the export at the directory
   where it is, by a path relative to the staged project: Curvenote reads a
-  template outside its project, as it reads pubdoc's own in `build/templates/`.
+  template outside its project.
 - **A human step's reviewer count** may not exceed the logins in
   `roles.reviewers`, or the step could never pass.
 
@@ -97,7 +100,7 @@ problems. Then, in `<doc>/build/`:
 
 1. writes `.gitignore` holding `*`, so build output ignores itself in any
    repository, with nothing to add to the repository's own ignores;
-2. copies this release's templates and plugins into `templates/`,
+2. copies this release's plugins into `plugins/`,
    rewriting only the files that differ, so a running preview sees no
    churn;
 3. stages the doc's files and the shared parts it starts from in `src/`,
@@ -237,9 +240,10 @@ without the file, or without a `pubdoc @` line in it, the launcher says so
 and stops. The command replaced an older standalone Rust tool, also called
 `pubdoc`, whose source was lost, and then a shell script, `scripts/doc`.
 
-## The template library
+## Writing a template
 
-Two different kinds of thing can live under `templates/<name>/`:
+A repository's templates live in a project's `templates/<name>/`. Three
+kinds of thing can live there (the examples are Sustenaut/docs's):
 
 1. **A genuine upstream jtex/MyST template** (e.g. `lapreprint-typst`) —
    just the template's own files (`template.yml`, `template.typ`, and
@@ -249,7 +253,7 @@ Two different kinds of thing can live under `templates/<name>/`:
    directory is silently treated as a template *name* to look up remotely
    instead, which fails with a confusing 404.
 2. **A thin local wrapper around a plain Typst Universe package** that was
-   never published as a jtex template — see `templates/charged-ieee/` for
+   never published as a jtex template — see `fact-checks/templates/charged-ieee/` for
    the pattern. `@preview/charged-ieee` only exposes an `ieee.with(...)`
    Typst function (scaffold it yourself with `typst init @preview/charged-ieee
    <dir>` to see its real usage and check `~/.cache/typst/packages/preview/charged-ieee/<version>/lib.typ`
@@ -259,10 +263,10 @@ Two different kinds of thing can live under `templates/<name>/`:
    `template.typ` that imports the package and calls its show rule with
    Nunjucks-substituted frontmatter values around `[-CONTENT-]`. This
    pattern generalizes: *any* Typst Universe package can be adapted into
-   the library this way, not just ones someone else has already
+   a template this way, not just ones someone else has already
    MyST-wrapped.
 3. **A genuine from-scratch template with no upstream package at all** —
-   see `templates/cv-sidebar/`, used by `cv/` and `cover-letter/`. It
+   see `job-applications/templates/cv-sidebar/`. It
    defines its own layout function (`cv-sidebar.typ`, imported by
    `template.typ` and invoked via `#show: cv-sidebar.with(title: ...)`),
    replicating `cv-builder`'s original hand-built CSS design: a rotated
@@ -656,7 +660,7 @@ parameter before wiring a new one into the library.
 ## Heading numbering
 
 `lapreprint-typst`'s default is section numbers like "1.a.i" — turned off
-(`heading-numbering: none` in our vendored `src/pubdoc/templates/lapreprint-typst/lapreprint.typ`,
+(`heading-numbering: none` in Sustenaut/docs's vendored `fact-checks/templates/lapreprint-typst/lapreprint.typ`,
 line ~26) because it read as clutter on a document that's really just
 prose + a flat list of notes, not a structured paper. Doing this exposed
 a real bug in the upstream template: its level-1 and level-2 heading

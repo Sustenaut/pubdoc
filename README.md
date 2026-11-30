@@ -5,17 +5,17 @@ Markdown, as Typst PDFs and other formats, with review and approval in
 [review-builder](https://github.com/Sustenaut/review-builder). A project
 is one `project.yml` naming the parts a purpose needs (a letter and a
 CV), the audiences each is shaped for, the layouts each is rendered in,
-its review steps and where it publishes; pubdoc owns its schema and
-carries a small template library and two MyST plugins, so a repository
-holds only content and configuration.
+its review steps and where it publishes. pubdoc owns the schema, the
+build and the MyST plugins; the repository holds the content, the
+configuration and the Typst templates its layouts use, so a layout change
+is a change there, not a pubdoc release.
 
-- `cv-sidebar`: a CV and cover-letter template with rotated section
-  labels in a left sidebar.
-- `lapreprint-typst`: an upstream preprint template.
-- `charged-ieee`: a thin wrapper around `@preview/charged-ieee`.
 - `pub-plugin.mjs`: the `{pub}` role, which links through the
   repository's publet registry.
 - `annotations.mjs`: verdict-coded note markers for fact-checks.
+- `linkedin-text.mjs`: the `linkedin` exporter, a CV as plain text.
+- `plain`: an example template (title, date, content), which
+  `pubdoc new-project` copies into a new project as `templates/plain`.
 
 [docs/design.md](docs/design.md) explains how each piece works and the
 MyST and Typst behaviour it works around.
@@ -97,8 +97,8 @@ variants:
   engineering: {audience: Hiring managers for software roles}
   research: {audience: Research and R&D groups}
 layouts:
-  letter-pdf: {part: letter, template: cv-sidebar, format: pdf}
-  cv-pdf: {part: cv, template: cv-sidebar, format: pdf}
+  letter-pdf: {part: letter, template: ./templates/cv-sidebar, format: pdf}
+  cv-pdf: {part: cv, template: ./templates/cv-sidebar, format: pdf}
   cv-linkedin: {part: cv, exporter: linkedin, format: text}
 review:
   - step: checks
@@ -119,12 +119,12 @@ publish:
   `<part>.md` for that variant, in a doc or in a shared part.
 - `layouts`: one part rendered by a template or by an exporter
   (`linkedin`, plain text), in a `format`: `pdf`, `text` or `html`. A
-  template is one pubdoc carries, by name (`cv-sidebar`,
-  `lapreprint-typst`, `charged-ieee`), or a template directory of the
-  repository, by a path relative to the project's directory: a value with a
-  `/` is a path (`./templates/mine`, `../templates/mine`). A local template
+  template is a template directory of the repository, by a path relative
+  to the project's directory that holds a `/` (`./templates/mine`,
+  `../templates/mine`); pubdoc carries none, and refuses a bare name. It
   must be inside the repository, hold the `template.yml` Curvenote needs and
-  be a Typst one (`kind: typst`); it makes a PDF.
+  be a Typst one (`kind: typst`); it makes a PDF. A project keeps its
+  templates in its own `templates/`, which is never taken for a doc.
 - `review`: ordered steps; each has automatic checkers (`build`, `links`,
   `spelling`, `private-info`), a human sign-off by a number of
   `roles.reviewers`, or both.
@@ -164,8 +164,8 @@ review step.
 
 A `doc.yml` may also give a layout the doc keeps, one a template renders,
 another template for that doc alone, under the same rules as `project.yml`:
-a template pubdoc carries by name, or a template directory of the
-repository by a path holding a `/`, relative to the doc's directory. A doc
+a template directory of the repository by a path holding a `/`, relative
+to the doc's directory. A doc
 approved long ago can keep the template it was built with while the
 project moves on:
 
@@ -361,5 +361,5 @@ and `wheel.yml` then attaches `pubdocrules-X.Y.Z-py3-none-any.whl` and uploads i
 
 ## License
 
-Apache-2.0, except `src/pubdoc/templates/lapreprint-typst/`, which keeps
-its own upstream MIT license.
+Apache-2.0. The fonts in `src/pubdoc/fonts/` keep their own licences,
+beside them.

@@ -23,7 +23,7 @@ Feature: pubdoc builds every variant and layout of a doc
     And it prints "built job-applications/acme/build/research/cv-linkedin.txt"
     And "job-applications/acme/build/research/cv-linkedin.txt" contains "Python"
     And "job-applications/acme/build/.gitignore" contains "*"
-    And "job-applications/acme/build/templates/cv-sidebar/template.yml" exists
+    And "job-applications/acme/build/plugins/annotations.mjs" exists
 
   Scenario: Each variant takes its own override, the doc's part, or the shared part, in that order
     When I run pubdoc "build" "job-applications/acme"
@@ -32,9 +32,9 @@ Feature: pubdoc builds every variant and layout of a doc
     And "job-applications/acme/build/src/acme.letter.research/myst.yml" contains "file: acme/letter.research.md"
     And "job-applications/acme/build/src/shared.base-cv.cv/myst.yml" contains "file: shared/base-cv/cv.md"
     And "job-applications/acme/build/src/shared.base-cv.cv.research/myst.yml" contains "file: shared/base-cv/cv.research.md"
-    And "job-applications/acme/build/src/shared.base-cv.cv.research/myst.yml" contains "template: ../../templates/cv-sidebar"
+    And "job-applications/acme/build/src/shared.base-cv.cv.research/myst.yml" contains "template: ../../../../templates/plain"
     And "job-applications/acme/build/src/shared.base-cv.cv.research/myst.yml" contains "output: ../../research/cv-pdf/main.typ"
-    And "job-applications/acme/build/src/shared.base-cv.cv.research/myst.yml" contains "../../templates/pub-plugin.mjs"
+    And "job-applications/acme/build/src/shared.base-cv.cv.research/myst.yml" contains "../../plugins/pub-plugin.mjs"
     And "job-applications/acme/build/src/shared.base-cv.cv/shared/base-cv/cv.md" exists
 
   Scenario: A doc's own part replaces the shared one, and can include it
@@ -79,7 +79,7 @@ Feature: pubdoc builds every variant and layout of a doc
     And "job-applications/acme/build/research/cv-linkedin.txt" does not exist
 
   Scenario: An optional part a doc does not supply builds nothing
-    Given in "job-applications/project.yml" "  cv-linkedin:" becomes "  webpage-pdf: {part: webpage, template: lapreprint-typst, format: pdf}\n  cv-linkedin:"
+    Given in "job-applications/project.yml" "  cv-linkedin:" becomes "  webpage-pdf: {part: webpage, template: ./templates/plain, format: pdf}\n  cv-linkedin:"
     When I run pubdoc "build" "job-applications/acme"
     Then it succeeds
     And "job-applications/acme/build/src/acme.webpage" does not exist
@@ -90,11 +90,11 @@ Feature: pubdoc builds every variant and layout of a doc
     And typst compiled "job-applications/acme/build/research/cv-pdf/main.typ" to "job-applications/acme/build/research/cv-pdf.pdf"
 
   Scenario: build removes what this build did not write
-    Given the file "job-applications/acme/build/templates/old/main.typ" reads "stale"
+    Given the file "job-applications/acme/build/plugins/old.mjs" reads "stale"
     And the file "job-applications/acme/build/src/acme.letter/acme/old.md" reads "stale"
     When I run pubdoc "build" "job-applications/acme"
     Then it succeeds
-    And "job-applications/acme/build/templates/old/main.typ" does not exist
+    And "job-applications/acme/build/plugins/old.mjs" does not exist
     And "job-applications/acme/build/src/acme.letter/acme/old.md" does not exist
 
   Scenario: Without publets-local.json the {pub} plugin is left out

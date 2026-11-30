@@ -1,10 +1,10 @@
-Feature: A layout can use a template of the repository's own
-  A layout's template is a template pubdoc carries when it is a bare name
-  (cv-sidebar), and a directory of the repository when it holds a /: a path
-  relative to the project's directory (./templates/plain, ../templates/plain).
-  check refuses one outside the repository, missing, without the template.yml
-  Curvenote needs, or of another kind than Typst; build points each export at
-  the directory where it is.
+Feature: A layout's template is a directory of the repository
+  pubdoc carries no templates: a layout's template is a directory of the
+  repository, by a path relative to the project's directory that holds a /
+  (./templates/plain, ../templates/plain). check refuses a bare name, one
+  outside the repository, missing, without the template.yml Curvenote needs,
+  or of another kind than Typst; build points each export at the directory
+  where it is.
 
   Background:
     Given the example project
@@ -19,7 +19,7 @@ Feature: A layout can use a template of the repository's own
         - template.typ
       """
     And the file "templates/plain/template.typ" reads "[-CONTENT-]"
-    And in "job-applications/project.yml" "{part: letter, template: cv-sidebar," becomes "{part: letter, template: ../templates/plain,"
+    And in "job-applications/project.yml" "{part: letter, template: ./templates/plain," becomes "{part: letter, template: ../templates/plain,"
 
   Scenario: A local template checks
     When I run pubdoc "check"
@@ -30,7 +30,7 @@ Feature: A layout can use a template of the repository's own
     When I run pubdoc "build" "job-applications/acme"
     Then it succeeds
     And "job-applications/acme/build/src/acme.letter/myst.yml" contains "template: ../../../../../templates/plain"
-    And "job-applications/acme/build/src/shared.base-cv.cv/myst.yml" contains "template: ../../templates/cv-sidebar"
+    And "job-applications/acme/build/src/shared.base-cv.cv/myst.yml" contains "template: ../../../../templates/plain"
     And typst compiled "job-applications/acme/build/engineering/letter-pdf/main.typ" to "job-applications/acme/build/engineering/letter-pdf.pdf"
 
   Scenario: A template inside the project's own directory
@@ -54,11 +54,17 @@ Feature: A layout can use a template of the repository's own
       | ../templates/other   | templates/other/template.yml is a tex template; pubdoc builds Typst templates |
       | ../../outside        | ../../outside is outside the repository                                  |
 
-  Scenario: A template that is neither a name nor a relative path is refused
+  Scenario: An absolute path is refused
     Given in "job-applications/project.yml" "template: ../templates/plain," becomes "template: /templates/plain,"
     When I run pubdoc "check"
     Then the exit code is 1
-    And stderr mentions "'/templates/plain' is neither a template name nor a path relative to the project"
+    And stderr mentions "'/templates/plain' is not a path relative to the project: it must not start with /"
+
+  Scenario: A bare name is refused, with the path to write instead
+    Given in "job-applications/project.yml" "template: ../templates/plain," becomes "template: cv-sidebar,"
+    When I run pubdoc "check"
+    Then the exit code is 1
+    And stderr mentions "layouts.letter-pdf.template: 'cv-sidebar' is not a template directory: give a path relative to the project (./templates/cv-sidebar); pubdoc carries no templates since 0.7.0"
 
   Scenario: A local template makes a PDF, and nothing else
     Given in "job-applications/project.yml" "template: ../templates/plain, format: pdf" becomes "template: ../templates/plain, format: text"

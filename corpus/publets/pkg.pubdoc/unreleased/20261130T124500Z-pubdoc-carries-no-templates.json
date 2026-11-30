@@ -1,0 +1,4 @@
+{
+  "category": "changed",
+  "change": "pubdoc carries no templates: a layout's template (project.yml) and a doc.yml's templates are always a template directory of the repository, by a path holding a / (./templates/cv-sidebar); check refuses a bare name and says what path to write. cv-sidebar, lapreprint-typst and charged-ieee now live in the repositories that use them. The {pub}, annotation and LinkedIn plugins stay, and install into a doc's build/plugins/ (was build/templates/)"
+}

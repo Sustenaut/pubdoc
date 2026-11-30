@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://github.com/Sustenaut/pubdoc/blob/main/src/pubdoc/schema/project.schema.json",
   "title": "pubdoc project.yml",
-  "description": "A document project: the parts one purpose needs, the variants (audiences) and layouts (template or exporter, and format) each doc is rendered in, the review steps before publication, and the places it publishes to. Checker, place, template and exporter names are pubdoc's; `pubdoc check` checks them and every cross-reference.",
+  "description": "A document project: the parts one purpose needs, the variants (audiences) and layouts (template or exporter, and format) each doc is rendered in, the review steps before publication, and the places it publishes to. Checker, place and exporter names are pubdoc's; templates are the repository's; `pubdoc check` checks them and every cross-reference.",
   "type": "object",
   "additionalProperties": false,
   "required": ["project", "purpose", "parts", "variants", "layouts"],
@@ -50,7 +50,7 @@
     },
     "layouts": {
       "type": "object",
-      "description": "How a part is rendered, by name: a pubdoc template or an exporter, and the format it makes.",
+      "description": "How a part is rendered, by name: a template directory of the repository or a pubdoc exporter, and the format it makes.",
       "minProperties": 1,
       "propertyNames": {"$ref": "#/$defs/name"},
       "additionalProperties": {
@@ -61,8 +61,8 @@
           "part": {"$ref": "#/$defs/name"},
           "template": {
             "type": "string",
-            "pattern": "^(?:[a-z0-9][a-z0-9-]*|[^/].*/.*)$",
-            "description": "A template pubdoc carries, by name, or a template directory of this repository: a path relative to the project's directory, which a / marks (./templates/mine, ../templates/mine)."
+            "pattern": "^[^/].*/.*$",
+            "description": "A template directory of this repository, by a path relative to the project's directory that holds a / (./templates/mine, ../templates/mine). pubdoc carries no templates."
           },
           "exporter": {"$ref": "#/$defs/name"},
           "format": {"enum": ["pdf", "text", "html"]}
