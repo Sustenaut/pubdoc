@@ -31,9 +31,11 @@ Feature: pubdoc init sets a repository up to run this release
     And "notes/templates/plain/template.typ" contains "mine"
     And "notes/templates/plain/template.yml" does not exist
 
-  Scenario: The example project's template is pubdoc's example template
+  Scenario: The example project checks with a copy of pubdoc's example template
     Given the example project
-    Then "job-applications/templates/plain/template.yml" is pubdoc's example template's
+    When I run pubdoc "check"
+    Then it succeeds
+    And "job-applications/templates/plain/template.yml" is pubdoc's example template's
     And "job-applications/templates/plain/template.typ" is pubdoc's example template's
 
   Scenario: new-project leaves an existing project alone
