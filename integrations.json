@@ -1,15 +1,82 @@
 {
+  "version": 2,
   "uses": [
-    {"plugin": "github.actions-oidc", "paths": [".github/workflows/wheel.yml"], "mode": "required"},
-    {"plugin": "github.app-token", "paths": [".github/workflows/main.yml", ".github/workflows/pr.yml"], "mode": "required"},
-    {"plugin": "github.repo-ops", "paths": [".github/workflows/wheel.yml", "src/pubdoc/cli.py", "src/pubdoc/storage.py"], "mode": "required"},
-    {"plugin": "sonarcloud.scan", "paths": [".github/workflows/main.yml", ".github/workflows/pr.yml"], "mode": "required"}
+    {
+      "plugin": "github.actions-oidc",
+      "paths": [
+        ".github/workflows/wheel.yml"
+      ],
+      "mode": "required"
+    },
+    {
+      "plugin": "github.app-token",
+      "paths": [
+        ".github/workflows/ci.yml"
+      ],
+      "mode": "required"
+    },
+    {
+      "plugin": "github.repo-ops",
+      "paths": [
+        ".github/workflows/wheel.yml",
+        "src/pubdoc/cli.py",
+        "src/pubdoc/storage.py"
+      ],
+      "mode": "required"
+    },
+    {
+      "plugin": "sonarcloud.scan",
+      "paths": [
+        ".github/workflows/ci.yml"
+      ],
+      "mode": "required"
+    }
   ],
-  "own_hosts": ["sustenaut.eu"],
+  "own_hosts": [
+    "sustenaut.eu"
+  ],
   "other_hosts": [
-    {"host": "typst.app", "reason": "A link in an error message and in template descriptions; nothing calls it"}
+    {
+      "host": "typst.app",
+      "reason": "A link in an error message and in template descriptions; nothing calls it"
+    }
   ],
   "exclude": [
-    {"path": "tests/**", "reason": "Stand-ins for npx and typst; nothing is called"}
+    {
+      "path": "tests/**",
+      "reason": "Stand-ins for npx and typst; nothing is called"
+    }
+  ],
+  "outside_caller": [
+    {
+      "path": "src/pubdoc/cli.py",
+      "program": "gh",
+      "until": "2026-12-31",
+      "reason": "Not moved onto Caller.run yet, when the nightly moved the integrations scan"
+    },
+    {
+      "path": "src/pubdoc/cli.py",
+      "program": "git",
+      "until": "2026-12-31",
+      "reason": "Not moved onto Caller.run yet, when the nightly moved the integrations scan"
+    },
+    {
+      "path": "src/pubdoc/projects.py",
+      "program": "git",
+      "until": "2026-12-31",
+      "reason": "Not moved onto Caller.run yet, when the nightly moved the integrations scan"
+    },
+    {
+      "path": "src/pubdoc/storage.py",
+      "program": "gh",
+      "until": "2026-12-31",
+      "reason": "Not moved onto Caller.run yet, when the nightly moved the integrations scan"
+    },
+    {
+      "path": "src/pubdoc/versions.py",
+      "program": "git",
+      "until": "2026-12-31",
+      "reason": "Not moved onto Caller.run yet, when the nightly moved the integrations scan"
+    }
   ]
 }
