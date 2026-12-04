@@ -1,0 +1,4 @@
+{
+  "category": "fixed",
+  "change": "Curvenote's own typst, which compiles the export too, sees pubdoc's fonts alone (TYPST_FONT_PATHS, TYPST_IGNORE_SYSTEM_FONTS), as pubdoc's typst does: on a machine without a font a template names, it warned, and the build checker failed the doc, though pubdoc carries that font"
+}

@@ -261,6 +261,13 @@ def fonts() -> Path:
     return Path(str(resources.files("pubdoc") / "fonts"))
 
 
+def typst_env() -> dict[str, str]:
+    """The environment Curvenote runs in: its own typst, which compiles the
+    export too, sees pubdoc's fonts alone, as pubdoc's typst does, so neither
+    depends on the fonts a machine has (nor warns of one it lacks)."""
+    return {**os.environ, "TYPST_FONT_PATHS": str(fonts()), "TYPST_IGNORE_SYSTEM_FONTS": "true"}
+
+
 def typst_fonts() -> list[str]:
     return ["--ignore-system-fonts", "--font-path", str(fonts())]
 
@@ -328,13 +335,14 @@ def prepare(doc: Doc) -> Path:
     return install_plugins(out / PLUGINS)
 
 
-def call(argv: list[str], log: list[str] | None, cwd: Path | None = None, stdout=None) -> int:
+def call(argv: list[str], log: list[str] | None, cwd: Path | None = None, stdout=None,
+         env: dict[str, str] | None = None) -> int:
     """Run a build step. With `log`, what it says goes there, not to the
     terminal, so a checker can read its warnings."""
     if log is None:
-        return subprocess.call(argv, cwd=cwd, stdout=stdout)
+        return subprocess.call(argv, cwd=cwd, stdout=stdout, env=env)
     done = subprocess.run(argv, cwd=cwd, stdout=stdout or subprocess.PIPE, stderr=subprocess.PIPE, text=True,
-                          check=False)
+                          check=False, env=env)
     log.extend(part for part in (done.stdout if stdout is None else None, done.stderr) if part)
     return done.returncode
 
@@ -350,7 +358,7 @@ def build(doc: Doc, typst: str, variant: str | None = None, layout: str | None =
         return f"{doc.label} has nothing to build for {variant or 'any variant'} and {layout or 'any layout'}"
     plugins = prepare(doc)
     for src, group in stage(doc, renders, date).items():
-        if call(curvenote("build", "--typst"), log, cwd=src) != 0:
+        if call(curvenote("build", "--typst"), log, cwd=src, env=typst_env()) != 0:
             return f"curvenote build failed for {doc.label}"
         for r in group:
             typ = r.typst_source

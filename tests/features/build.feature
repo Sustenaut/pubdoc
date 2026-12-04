@@ -182,6 +182,7 @@ Feature: pubdoc builds every variant and layout of a doc
     When I run pubdoc "build" "job-applications/acme"
     Then it succeeds
     And typst saw pubdoc's fonts alone
+    And Curvenote ran with typst seeing pubdoc's fonts alone
     And pubdoc carries the fonts, each with its licence:
       | file                     | licence               |
       | DejaVuSans.ttf           | LICENSE-DejaVu.txt    |

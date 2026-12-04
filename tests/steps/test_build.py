@@ -60,3 +60,13 @@ def carries_fonts(datatable):
         assert (fonts / licence).is_file(), f"no {licence}"
         stem = file.split("-")[0].split(".")[0]
         assert stem in readme and licence in readme, f"README.md names {file} or {licence} nowhere"
+
+
+@then("Curvenote ran with typst seeing pubdoc's fonts alone")
+def curvenote_fonts_alone(tmp_path):
+    """Curvenote compiles the export with its own typst, which reads TYPST_* from
+    the environment: it must see what pubdoc's typst sees, so a machine's fonts
+    change nothing, nor warn of one it lacks."""
+    import pubdoc.cli
+    seen = (tmp_path / "calls.log.typst-env").read_text().splitlines()
+    assert seen and all(line == f"true|{pubdoc.cli.fonts()}" for line in seen), seen
