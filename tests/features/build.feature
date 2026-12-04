@@ -178,10 +178,21 @@ Feature: pubdoc builds every variant and layout of a doc
     And "job-applications/acme/build/site/myst.yml" contains "file: shared/base-cv/cv.research.md"
     And "job-applications/acme/build/site/myst.yml" contains "file: acme/letter.md"
 
-  Scenario: typst renders with the fonts pubdoc carries, never the machine's
+  Scenario: typst renders with the fonts pubdoc carries, never the machine's, and every font its templates name is one
     When I run pubdoc "build" "job-applications/acme"
     Then it succeeds
     And typst saw pubdoc's fonts alone
+    And pubdoc carries the fonts, each with its licence:
+      | file                     | licence               |
+      | DejaVuSans.ttf           | LICENSE-DejaVu.txt    |
+      | DejaVuSerif.ttf          | LICENSE-DejaVu.txt    |
+      | DejaVuSerif-Bold.ttf     | LICENSE-DejaVu.txt    |
+      | NotoSerif-Regular.ttf    | LICENSE-Noto.txt      |
+      | NotoSerif-Bold.ttf       | LICENSE-Noto.txt      |
+      | NotoSerif-Italic.ttf     | LICENSE-Noto.txt      |
+      | NotoSerif-BoldItalic.ttf | LICENSE-Noto.txt      |
+      | Ubuntu-R.ttf             | LICENCE-Ubuntu.txt    |
+      | LiberationSans-Regular.ttf | LICENSE-Liberation.txt |
 
   Scenario: build --date dates the doc and its PDFs, as approve does
     When I run pubdoc "build" "job-applications/globex" "--date" "2026-09-22"

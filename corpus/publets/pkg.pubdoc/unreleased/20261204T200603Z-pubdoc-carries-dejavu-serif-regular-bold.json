@@ -1,0 +1,4 @@
+{
+  "category": "added",
+  "change": "pubdoc carries DejaVu Serif (Regular, Bold) and Noto Serif (Regular, Bold, Italic, Bold Italic), with their licences: the cv-sidebar template Veriff and Riverty were signed with names them after Libertinus Serif, and typst warns of a family it cannot find. Every signed render rebuilds byte-identical with them"
+}

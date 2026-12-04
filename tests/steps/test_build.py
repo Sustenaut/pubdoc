@@ -46,3 +46,17 @@ def fonts_alone(tmp_path):
 def typst_stamp(tmp_path, stamp):
     assert any(tool == "typst" and f"--creation-timestamp {stamp} " in argv
                for tool, _, argv in calls(tmp_path)), calls(tmp_path)
+
+
+@then("pubdoc carries the fonts, each with its licence:")
+def carries_fonts(datatable):
+    """Each font file in the package, its licence beside it, and the README
+    naming both."""
+    import pubdoc.cli
+    fonts = pubdoc.cli.fonts()
+    readme = (fonts / "README.md").read_text()
+    for file, licence in datatable[1:]:
+        assert (fonts / file).is_file(), f"no {file}"
+        assert (fonts / licence).is_file(), f"no {licence}"
+        stem = file.split("-")[0].split(".")[0]
+        assert stem in readme and licence in readme, f"README.md names {file} or {licence} nowhere"
