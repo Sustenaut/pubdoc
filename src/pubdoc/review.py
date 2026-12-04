@@ -140,7 +140,10 @@ def check_links(doc: Doc, context: Context) -> Result:
                     findings.append(f"{where}:{number}: {url}: {answer.detail or 'no answer'}")
             for role in PUB_ROLE.finditer(line):
                 name = role.group(1).strip()
-                if names is None or name not in names:
+                if names is None:
+                    findings.append(f"{where}:{number}: {{pub}}`{name}`: there is no publets-local.json "
+                                    "above the doc to name publets")
+                elif name not in names:
                     findings.append(f"{where}:{number}: {{pub}}`{name}` names no publet in publets-local.json")
     return Result("links", context.links_version, FAILED if findings else PASSED, findings, notes)
 

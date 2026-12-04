@@ -116,3 +116,10 @@ Feature: pubdoc review runs a doc's automatic review steps
     Then the exit code is 1
     And it prints "spelling (codespell: not installed): skipped"
     And it prints "reviewed 1 doc(s): 1 not checked"
+
+  Scenario: links says so when there is no publets-local.json for a {pub} role
+    Given the file "job-applications/acme/letter.md" reads "# Motivation\nWe use {pub}`python`."
+    And the file "publets-local.json" is gone
+    When the links checker reads "job-applications/acme" with every link answering
+    Then the checker's result is "failed"
+    And the checker found "job-applications/acme/letter.md:2: {pub}`python`: there is no publets-local.json above the doc to name publets"
