@@ -48,7 +48,7 @@ def typst_stamp(tmp_path, stamp):
                for tool, _, argv in calls(tmp_path)), calls(tmp_path)
 
 
-@then("pubdoc carries the fonts:")
+@then("pubdoc carries the fonts, each with its licence:")
 def carries_fonts(datatable):
     """Each font file in the package, its licence beside it, and the README
     naming both."""
