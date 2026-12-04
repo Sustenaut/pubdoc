@@ -1,0 +1,4 @@
+{
+  "category": "added",
+  "change": "pubdoc review --automatic [doc...] runs every checker a doc's review steps name and prints each one's name, version, and passed, failed or skipped with its findings; it exits non-zero unless every doc passed"
+}
