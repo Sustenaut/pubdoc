@@ -25,7 +25,7 @@ from pathlib import Path
 
 import yaml
 
-from . import compare, corpus, projects, registry, settings, storage, versions
+from . import compare, corpus, projects, registry, review, settings, storage, versions
 from .projects import BUILD, VERSIONS, Doc, Problem, Project, Render
 
 CURVENOTE_VERSION = "0.17.2"
@@ -328,34 +328,48 @@ def prepare(doc: Doc) -> Path:
     return install_plugins(out / PLUGINS)
 
 
+def call(argv: list[str], log: list[str] | None, cwd: Path | None = None, stdout=None) -> int:
+    """Run a build step. With `log`, what it says goes there, not to the
+    terminal, so a checker can read its warnings."""
+    if log is None:
+        return subprocess.call(argv, cwd=cwd, stdout=stdout)
+    done = subprocess.run(argv, cwd=cwd, stdout=stdout or subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+                          check=False)
+    log.extend(part for part in (done.stdout if stdout is None else None, done.stderr) if part)
+    return done.returncode
+
+
 def build(doc: Doc, typst: str, variant: str | None = None, layout: str | None = None,
-          timestamp: int | None = None, date: str | None = None) -> str | None:
+          timestamp: int | None = None, date: str | None = None, log: list[str] | None = None) -> str | None:
     """Build every render of `doc`, or those named: None when all were
     built, else why one was not. With `timestamp`, each PDF says it was made
-    then, so the same sources and tools make the same bytes."""
+    then, so the same sources and tools make the same bytes. With `log`,
+    the tools' output is kept there instead of shown."""
     renders = doc.renders(variant, layout)
     if not renders:
         return f"{doc.label} has nothing to build for {variant or 'any variant'} and {layout or 'any layout'}"
     plugins = prepare(doc)
     for src, group in stage(doc, renders, date).items():
-        if subprocess.call(curvenote("build", "--typst"), cwd=src) != 0:
+        if call(curvenote("build", "--typst"), log, cwd=src) != 0:
             return f"curvenote build failed for {doc.label}"
         for r in group:
             typ = r.typst_source
             stamp = ["--creation-timestamp", str(timestamp)] if timestamp is not None else []
-            if subprocess.call([typst, "compile", *typst_fonts(), *stamp, str(typ), str(r.output)]) != 0:
-                return f"typst compile failed for {typ}"
-            print(f"built {projects.shown(r.output)}")
+            if call([typst, "compile", *typst_fonts(), *stamp, str(typ), str(r.output)], log) != 0:
+                return f"typst compile failed for {projects.shown(typ)}"
+            if log is None:
+                print(f"built {projects.shown(r.output)}")
     for r in renders:
         if r.spec.get("exporter") == "linkedin":
             node = need("node", "install Node.js (https://nodejs.org)")
             r.output.parent.mkdir(parents=True, exist_ok=True)
             with r.output.open("w", encoding="utf-8") as out:
                 # In the doc's directory, so pub-plugin.mjs finds the repo's publets.
-                if subprocess.call([node, str(plugins / "linkedin-text.mjs"), str(r.source)],
-                                   cwd=doc.path, stdout=out) != 0:
-                    return f"the linkedin exporter failed for {r.source}"
-            print(f"built {projects.shown(r.output)}")
+                if call([node, str(plugins / "linkedin-text.mjs"), str(r.source)], log,
+                        cwd=doc.path, stdout=out) != 0:
+                    return f"the linkedin exporter failed for {projects.shown(r.source)}"
+            if log is None:
+                print(f"built {projects.shown(r.output)}")
     return None
 
 
@@ -403,6 +417,48 @@ def build_all() -> int:
     print(f"built {total - len(failed)} of {total} docs"
           + (f"; failed: {', '.join(failed)}" if failed else ""))
     return 1 if failed else 0
+
+
+def review_context(typst: str) -> review.Context:
+    def build_logged(doc: Doc, log: list[str]) -> str | None:
+        return build(doc, typst, log=log)
+
+    def tool_versions() -> str:
+        return f"{review.first_line([typst, '--version'])}; curvenote {CURVENOTE_VERSION}"
+
+    return review.Context(build=build_logged, tool_versions=tool_versions)
+
+
+def cmd_review(args: argparse.Namespace) -> int:
+    """Run each doc's automatic review steps and print every checker's result."""
+    if not args.automatic:
+        die("review runs the automatic steps only so far: give --automatic", 2)
+    docs: list[Doc] = []
+    if args.names:
+        for name in args.names:
+            docs.extend(d for d in target(name)[1] if d not in docs)
+    else:
+        files = projects.find(projects.repo_root(Path.cwd()))
+        if not files:
+            die("no projects here: no project.yml in this repository")
+        for file in files:
+            docs.extend(project_or_die(file).docs)
+    context = review_context(resolve_typst())
+    outcome = {"passed": 0, "failed": 0, "not checked": 0}
+    for doc in docs:
+        results = [review.run(doc, checker, context) for checker in review.automatic(doc)]
+        print(doc.label)
+        for result in results:
+            for line in result.lines():
+                print(f"  {line}")
+        if not results:
+            print("  no automatic review steps")
+        statuses = {r.status for r in results}
+        key = ("failed" if review.FAILED in statuses
+               else "not checked" if review.SKIPPED in statuses else "passed")
+        outcome[key] += 1
+    print(f"reviewed {len(docs)} doc(s): " + ", ".join(f"{n} {k}" for k, n in outcome.items() if n))
+    return 1 if outcome["failed"] or outcome["not checked"] else 0
 
 
 def cmd_open(args: argparse.Namespace) -> int:
@@ -769,6 +825,10 @@ def parser() -> argparse.ArgumentParser:
         ("--layout", {"help": "only this layout"}),
         ("--date", {"help": "the doc's date, YYYY-MM-DD, as approve gives it: printed by the template "
                     "unless a part sets its own, and the PDFs' creation time"}))
+    add("review", cmd_review, "run each doc's review steps: with --automatic, every checker its project.yml "
+        "names, each reporting its version and passed, failed or skipped; exits non-zero unless every doc passed",
+        ("names", {"nargs": "*", "metavar": "doc", "help": "docs or projects (default: every doc here)"}),
+        ("--automatic", {"action": "store_true", "help": "the automatic checkers"}))
     add("preview", cmd_preview, "review-builder's watch, build and Accept loop over one PDF render",
         doc, variant, layout, port)
     add("approve", cmd_approve, "build each variant of a doc, upload its renders to storage, sign a version "

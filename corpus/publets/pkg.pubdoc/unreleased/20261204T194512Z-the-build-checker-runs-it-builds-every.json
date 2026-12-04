@@ -1,0 +1,4 @@
+{
+  "category": "added",
+  "change": "The build checker runs: it builds every variant and layout a doc keeps, and fails on a build error or on a tool's warning of a missing font or an unresolved reference. links, spelling and private-info are reported as skipped, not passed, until they are available"
+}

@@ -133,8 +133,10 @@ publish:
   `named`.
 
 Checker and place names come from pubdoc's registry and are checked
-against it; none runs yet (later releases add review and publishing), and
-`pubdoc check` says so in a note without failing. The schema ships in the
+against it. Of the checkers, `build` runs (see `review` below); `links`,
+`spelling` and `private-info` are declared but not available yet, and
+neither place publishes yet. `pubdoc check` notes each that is not
+available without failing. The schema ships in the
 package as `src/pubdoc/schema/project.schema.json` and `doc.schema.json`.
 
 For each variant, a part comes from the first of: the doc's
@@ -198,7 +200,18 @@ Run from anywhere in the repository; paths are relative to where you are:
 ./pubdoc variants <project>/<doc>                       # its variants, as doc.yml narrows them
 ./pubdoc new-project <path> [--purpose "..."]           # a project.yml and a first doc
 ./pubdoc linkedin <file.md>                             # a CV as plain text for LinkedIn
+./pubdoc review --automatic [doc...]                    # run the docs' automatic review steps
 ```
+
+`review --automatic` runs every checker a doc's review steps name (in
+`project.yml`, and any a `doc.yml` adds), each once, for the docs named, or
+every doc here. Each checker prints its name, its version, and `passed`,
+`failed` or `skipped` with what it found. `build` builds every variant and
+layout the doc keeps and fails on a build error, or on a tool's warning of a
+missing font or an unresolved reference: the render would not be what its
+sources ask for. A checker pubdoc declares but cannot run yet is `skipped`,
+never `passed`, and its doc is not checked. `review` exits non-zero unless
+every doc passed, so CI can run it on every pull request.
 
 `check` validates each `project.yml` and `doc.yml` against the schema,
 then every name they refer to: a layout's part, template, exporter and

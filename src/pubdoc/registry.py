@@ -28,7 +28,7 @@ EXPORTERS: dict[str, tuple[str, ...]] = {
 TEMPLATE_FORMATS = ("pdf",)
 
 CHECKERS: dict[str, Plugin] = {
-    "build": Plugin("every variant and layout of the doc builds"),
+    "build": Plugin("every variant and layout of the doc builds, with no missing font or reference", True),
     "links": Plugin("every link resolves"),
     "spelling": Plugin("no unknown words"),
     "private-info": Plugin("no private information in a public render"),
