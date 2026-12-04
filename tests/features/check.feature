@@ -18,8 +18,9 @@ Feature: pubdoc check validates every document project in a repository
   Scenario: Checkers and places named but not implemented yet are noted, not failed
     When I run pubdoc "check"
     Then it succeeds
-    And it prints "note: checker 'spelling' is not implemented yet"
+    And it prints "note: checker 'private-info' is not implemented yet"
     And it prints "note: place 'storage' is not implemented yet"
+    And it does not print "checker 'spelling'"
 
   Scenario: check from inside a doc checks the project it is in
     When I run pubdoc "check" in "job-applications/acme"

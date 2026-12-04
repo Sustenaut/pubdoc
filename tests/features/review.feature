@@ -55,11 +55,10 @@ Feature: pubdoc review runs a doc's automatic review steps
     And it does not print "no whitespace"
 
   Scenario: A checker pubdoc cannot run yet is skipped, and the doc is not checked
-    Given in "job-applications/project.yml" "automatic: [build]" becomes "automatic: [build, spelling, private-info]"
+    Given in "job-applications/project.yml" "automatic: [build]" becomes "automatic: [build, private-info]"
     When I run pubdoc "review" "--automatic" "job-applications/acme"
     Then the exit code is 1
     And it prints "build (typst 0.15.1 (stand-in); curvenote 0.17.2): passed"
-    And it prints "spelling (not yet available): skipped"
     And it prints "private-info (not yet available): skipped"
     And it prints "reviewed 1 doc(s): 1 not checked"
 
@@ -67,15 +66,53 @@ Feature: pubdoc review runs a doc's automatic review steps
     Given the file "job-applications/acme/doc.yml" reads:
       """
       review:
-        - {step: checks, automatic: [build, links]}
+        - {step: checks, automatic: [build, private-info]}
         - {step: approval, human: {reviewers: 1}}
       """
     When I run pubdoc "review" "--automatic"
     Then the exit code is 1
-    And it prints "links (not yet available): skipped"
+    And it prints "private-info (not yet available): skipped"
     And it prints "reviewed 2 doc(s): 1 passed, 1 not checked"
 
   Scenario: review runs only the automatic steps so far
     When I run pubdoc "review" "job-applications/acme"
     Then the exit code is 2
     And stderr mentions "give --automatic"
+
+  Scenario: links fails on a link that does not answer and on a {pub} role naming no publet
+    Given the file "job-applications/acme/letter.md" reads "# Motivation\nSee https://acme.example/jobs/42, our paper (https://gone.example/p), {pub}`rust` and http://plain.example."
+    When the links checker reads "job-applications/acme" with "https://gone.example/p" answering 404
+    Then the checker's result is "failed"
+    And the checker found "job-applications/acme/letter.md:2: https://gone.example/p: HTTP 404"
+    And the checker found "job-applications/acme/letter.md:2: {pub}`rust` names no publet in publets-local.json"
+    And the checker noted "job-applications/acme/letter.md:2: http://plain.example: not https, not tried"
+    And the checker asked for "https://acme.example/jobs/42" and "https://gone.example/p", each once
+
+  Scenario: links passes when every link answers and every {pub} role names a publet
+    When the links checker reads "job-applications/acme" with every link answering
+    Then the checker's result is "passed"
+
+  Scenario: spelling fails on a misspelling codespell knows
+    Given in "job-applications/project.yml" "automatic: [build]" becomes "automatic: [build, spelling]"
+    And codespell is installed
+    And the file "job-applications/acme/letter.md" reads "# Motivation\n\nI would recieve your answer gladly."
+    When I run pubdoc "review" "--automatic" "job-applications/acme"
+    Then the exit code is 1
+    And it prints "spelling (codespell 2.4.3): failed"
+    And it prints "job-applications/acme/letter.md:3: recieve ==> receive"
+
+  Scenario: spelling leaves the project's own words alone
+    Given in "job-applications/project.yml" "automatic: [build]" becomes "automatic: [build, spelling]"
+    And codespell is installed
+    And the file "job-applications/acme/letter.md" reads "# Motivation\n\nI would recieve your answer gladly."
+    And the file "job-applications/words.txt" reads "recieve"
+    When I run pubdoc "review" "--automatic" "job-applications/acme"
+    Then it succeeds
+    And it prints "spelling (codespell 2.4.3): passed"
+
+  Scenario: Without codespell, spelling is skipped and the doc is not checked
+    Given in "job-applications/project.yml" "automatic: [build]" becomes "automatic: [build, spelling]"
+    When I run pubdoc "review" "--automatic" "job-applications/acme"
+    Then the exit code is 1
+    And it prints "spelling (codespell: not installed): skipped"
+    And it prints "reviewed 1 doc(s): 1 not checked"

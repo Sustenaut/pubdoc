@@ -426,7 +426,12 @@ def review_context(typst: str) -> review.Context:
     def tool_versions() -> str:
         return f"{review.first_line([typst, '--version'])}; curvenote {CURVENOTE_VERSION}"
 
-    return review.Context(build=build_logged, tool_versions=tool_versions)
+    from integrations.calls import Caller
+    from integrations.clients.links import Links
+    caller = Caller("pubdoc", "review")
+    return review.Context(build=build_logged, tool_versions=tool_versions,
+                          links=Links(caller, user_agent=f"pubdoc/{version()}"),
+                          links_version=f"pubint {metadata.version('pubint')}", caller=caller)
 
 
 def cmd_review(args: argparse.Namespace) -> int:

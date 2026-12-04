@@ -133,8 +133,8 @@ publish:
   `named`.
 
 Checker and place names come from pubdoc's registry and are checked
-against it. Of the checkers, `build` runs (see `review` below); `links`,
-`spelling` and `private-info` are declared but not available yet, and
+against it. Of the checkers, `build`, `links` and `spelling` run (see
+`review` below); `private-info` is declared but not available yet, and
 neither place publishes yet. `pubdoc check` notes each that is not
 available without failing. The schema ships in the
 package as `src/pubdoc/schema/project.schema.json` and `doc.schema.json`.
@@ -209,7 +209,14 @@ every doc here. Each checker prints its name, its version, and `passed`,
 `failed` or `skipped` with what it found. `build` builds every variant and
 layout the doc keeps and fails on a build error, or on a tool's warning of a
 missing font or an unresolved reference: the render would not be what its
-sources ask for. A checker pubdoc declares but cannot run yet is `skipped`,
+sources ask for. `links` tries every https link in the doc's sources (its
+Markdown parts and their `refs.bib`) through integrations' `web.links`, and
+fails on one that does not answer, or on a `{pub}` role naming no publet in
+the repository's `publets-local.json`; an http link is noted, not tried.
+`spelling` runs codespell (through integrations' `local.tools`) over the
+doc's Markdown parts and fails on what it finds; `<project>/words.txt`,
+one word a line, lists the project's own words it leaves alone. Without
+codespell installed, `spelling` is skipped. A checker pubdoc declares but cannot run yet is `skipped`,
 never `passed`, and its doc is not checked. `review` exits non-zero unless
 every doc passed, so CI can run it on every pull request.
 

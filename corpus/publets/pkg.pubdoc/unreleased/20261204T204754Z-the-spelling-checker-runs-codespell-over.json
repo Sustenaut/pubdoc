@@ -1,0 +1,4 @@
+{
+  "category": "added",
+  "change": "The spelling checker runs: codespell over a doc's Markdown parts, through integrations' local.tools, with <project>/words.txt as the project's own words; skipped when codespell is not installed"
+}
