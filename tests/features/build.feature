@@ -183,6 +183,19 @@ Feature: pubdoc builds every variant and layout of a doc
     Then it succeeds
     And typst saw pubdoc's fonts alone
 
+  Scenario: pubdoc carries every font its templates and the signed versions' templates name
+    Then pubdoc carries the fonts:
+      | file                     | licence               |
+      | DejaVuSans.ttf           | LICENSE-DejaVu.txt    |
+      | DejaVuSerif.ttf          | LICENSE-DejaVu.txt    |
+      | DejaVuSerif-Bold.ttf     | LICENSE-DejaVu.txt    |
+      | NotoSerif-Regular.ttf    | LICENSE-Noto.txt      |
+      | NotoSerif-Bold.ttf       | LICENSE-Noto.txt      |
+      | NotoSerif-Italic.ttf     | LICENSE-Noto.txt      |
+      | NotoSerif-BoldItalic.ttf | LICENSE-Noto.txt      |
+      | Ubuntu-R.ttf             | LICENCE-Ubuntu.txt    |
+      | LiberationSans-Regular.ttf | LICENSE-Liberation.txt |
+
   Scenario: build --date dates the doc and its PDFs, as approve does
     When I run pubdoc "build" "job-applications/globex" "--date" "2026-09-22"
     Then it succeeds
