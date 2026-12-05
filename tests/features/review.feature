@@ -123,3 +123,16 @@ Feature: pubdoc review runs a doc's automatic review steps
     When the links checker reads "job-applications/acme" with every link answering
     Then the checker's result is "failed"
     And the checker found "job-applications/acme/letter.md:2: {pub}`python`: there is no publets-local.json above the doc to name publets"
+
+  Scenario: links resolves a {pub} role as the plugin does: its plural, in any case
+    Given the file "job-applications/acme/letter.md" reads "# Motivation\nWe use {pub}`Python` and many {pub}`python+`."
+    When the links checker reads "job-applications/acme" with every link answering
+    Then the checker's result is "passed"
+
+  Scenario: spelling leaves the words inside a link alone
+    Given in "job-applications/project.yml" "automatic: [build]" becomes "automatic: [build, spelling]"
+    And codespell is installed
+    And the file "job-applications/acme/letter.md" reads "# Motivation\n\nSee https://ore.example.org/recieve for more."
+    When I run pubdoc "review" "--automatic" "job-applications/acme"
+    Then it succeeds
+    And it prints "spelling (codespell 2.4.3): passed"
