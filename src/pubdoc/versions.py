@@ -191,6 +191,9 @@ def source_rows(doc: Doc, files: dict[Path, bytes]) -> list[list[str]]:
             rows[os.path.relpath(path.resolve(), root)] = storage.sha256(path.read_bytes())
     for rel, data in files.items():
         rows[os.path.relpath((doc.project.path / rel).resolve(), root)] = storage.sha256(data)
+    # The templates it is rendered with, so a frozen doc's are held to them too.
+    for path, file in template_sources(doc).items():
+        rows[path] = storage.sha256(file.read_bytes())
     return [[path, rows[path]] for path in sorted(rows)]
 
 
@@ -213,29 +216,119 @@ def frozen_sources(doc: Doc) -> dict[str, Path]:
     return found
 
 
+# What doc.yml says about how a doc is rendered: frozen holds them as they were.
+RENDER_KEYS = ("variants", "layouts", "templates")
+UNFREEZE = "or remove `frozen` and approve a new version"
+
+
+def template_sources(doc: Doc) -> dict[str, Path]:
+    """Every file of the template directories the doc's renders use, by its path
+    from the repository's root."""
+    root = projects.repo_root(doc.project.path).resolve()
+    found: dict[str, Path] = {}
+    for render in doc.renders():
+        template = render.spec.get("template")
+        if not template:
+            continue
+        directory = doc.project.template_dir(template)
+        for here, dirs, files in os.walk(directory):
+            dirs[:] = [d for d in dirs if not d.startswith(".")]
+            for f in files:
+                if not f.startswith("."):
+                    path = Path(here) / f
+                    found[os.path.relpath(path.resolve(), root)] = path
+    return found
+
+
+def _git(root: Path, *args: str) -> subprocess.CompletedProcess:
+    return subprocess.run(["git", "-C", str(root), *args], capture_output=True, check=False)
+
+
+def _render_keys(config: dict) -> dict:
+    return {key: config[key] for key in RENDER_KEYS if key in config}
+
+
 def frozen_problems(doc: Doc) -> list[str]:
-    """Why a doc marked frozen is not as its newest signed version records it, if
-    it is not: each variant's newest publet source (corpus/publets/<slug>/publet.json)
-    lists every source by path and sha256."""
+    """Why a doc marked frozen is not as its newest signed version was made, if it
+    is not, each message saying the way out; a message that starts "note:" is
+    one that could not be checked. Each variant's newest publet source
+    (corpus/publets/<slug>/publet.json) lists its sources by path and sha256:
+    the doc's own files, the shared parts it read and, from this release on, its
+    templates' files. A version signed before templates were recorded, and the
+    render keys of doc.yml (variants, layouts, templates), are held to the
+    version's commit, read with git."""
     corpus = settings.of(doc.project).corpus
-    problems = []
+    root = projects.repo_root(doc.project.path).resolve()
+    own = os.path.relpath(doc.path.resolve(), root)
+    doc_file = os.path.join(own, projects.DOC_FILE)
+    index = read_index(doc)
+    problems: list[str] = []
     for variant in doc.variants():
         source_file = corpus / "publets" / slug(doc, variant) / "publet.json"
         if not source_file.is_file():
-            problems.append(f"frozen, and {variant} has no signed version to keep")
+            problems.append(f"frozen, and {variant} has no signed version to keep: approve one first, "
+                            "or remove `frozen`")
             continue
         rows = json.loads(source_file.read_text(encoding="utf-8"))["claims"]["sources"]["data"]["rows"]
         signed = {path: sha for path, sha in rows}
-        for path, file in sorted(frozen_sources(doc).items()):
+        current = frozen_sources(doc)
+        for path, file in sorted(current.items()):
+            mine = path.startswith(own + os.sep)
+            way = (UNFREEZE if mine else
+                   f"copy {path} as it was into {own} as the doc's own part, {UNFREEZE}")
             if path not in signed:
-                problems.append(f"frozen, and {path} is not among the sources {variant} was signed from")
+                problems.append(f"frozen, and {path} is not among the sources {variant} was signed from: "
+                                f"take it out, {UNFREEZE}" if mine else
+                                f"frozen, and {path} is not among the sources {variant} was signed from: {way}")
             elif storage.sha256(file.read_bytes()) != signed[path]:
-                problems.append(f"frozen, and {path} has changed since {variant} was signed")
-        own = os.path.relpath(doc.path.resolve(), projects.repo_root(doc.project.path).resolve())
+                problems.append(f"frozen, and {path} has changed since {variant} was signed: "
+                                f"put it back as it was, {way}" if mine else
+                                f"frozen, and {path} has changed since {variant} was signed: {way}")
         for path in sorted(signed):
-            if path.startswith(own + os.sep) and path != os.path.join(own, projects.DOC_FILE) \
-                    and path not in frozen_sources(doc):
-                problems.append(f"frozen, and {path}, which {variant} was signed from, is gone")
+            if path.startswith(own + os.sep) and path != doc_file and path not in current:
+                problems.append(f"frozen, and {path}, which {variant} was signed from, is gone: "
+                                f"put it back, {UNFREEZE}")
+        templates = template_sources(doc)
+        copy = (f"copy the template as it was into a directory of {own}'s own and name it in "
+                f"doc.yml's templates, {UNFREEZE}")
+        recorded = {path for path in signed if path in templates or any(
+            path.startswith(os.path.relpath(doc.project.template_dir(t), root) + os.sep)
+            for t in {r.spec.get("template") for r in doc.renders()} if t)}
+        commit = (latest(index, variant) or {}).get("commit", "")
+        if recorded:
+            for path, file in sorted(templates.items()):
+                if signed.get(path) != storage.sha256(file.read_bytes()):
+                    problems.append(f"frozen, and the template file {path} is not the one {variant} was "
+                                    f"signed with: {copy}")
+            for path in sorted(recorded - set(templates)):
+                problems.append(f"frozen, and the template file {path}, which {variant} was signed with, "
+                                f"is gone: {copy}")
+        if not commit or _git(root, "cat-file", "-e", f"{commit}^{{commit}}").returncode != 0:
+            problems.append(f"note: {projects.shown(doc.path)}: {variant}'s commit {commit or '(none)'} is not "
+                            "in this clone, so its templates and doc.yml's render keys are not checked")
+            continue
+        if not recorded:
+            dirs = sorted({os.path.relpath(doc.project.template_dir(t), root)
+                           for t in {r.spec.get("template") for r in doc.renders()} if t})
+            then: set[str] = set()
+            for directory in dirs:
+                listed = _git(root, "ls-tree", "-r", "--name-only", commit, "--", directory)
+                then.update(line for line in listed.stdout.decode().splitlines() if line)
+            for path, file in sorted(templates.items()):
+                shown = _git(root, "show", f"{commit}:{path}")
+                if shown.returncode != 0 or shown.stdout != file.read_bytes():
+                    problems.append(f"frozen, and the template file {path} is not as it was at {commit}, "
+                                    f"where {variant} was signed: {copy}")
+            for path in sorted(then - set(templates)):
+                problems.append(f"frozen, and the template file {path}, there at {commit} where {variant} "
+                                f"was signed, is gone: {copy}")
+        shown = _git(root, "show", f"{commit}:{doc_file}")
+        before = _render_keys(yaml.safe_load(shown.stdout) or {}) if shown.returncode == 0 else {}
+        now = _render_keys(doc.config)
+        for key in RENDER_KEYS:
+            if before.get(key) != now.get(key):
+                problems.append(f"frozen, and doc.yml's {key} is not as it was at {commit}, where {variant} "
+                                f"was signed: put it back, {UNFREEZE}")
     return problems
 
 

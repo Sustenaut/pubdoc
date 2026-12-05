@@ -1,0 +1,4 @@
+{
+  "category": "fixed",
+  "change": "A frozen doc's templates and doc.yml's render keys (variants, layouts, templates) are held as they were too: approve records a version's template files among its sources, and a version signed before is held to its templates and doc.yml at its commit. Each refusal says the way out: put it back, copy the shared part or template in as it was, or remove frozen"
+}

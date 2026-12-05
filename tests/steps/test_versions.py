@@ -201,3 +201,12 @@ def publet_dated_now(repo, doc):
 @then(parsers.parse('the version publet of "{doc}" is dated "{instant}"'))
 def publet_dated(repo, doc, instant):
     assert _publet_created(repo, doc) == instant
+
+
+@given("globex's version records no template files, as one signed before this release")
+def no_template_rows(repo):
+    source = repo / "corpus" / "publets" / "doc.job-applications.globex.engineering" / "publet.json"
+    data = json.loads(source.read_text())
+    rows = data["claims"]["sources"]["data"]["rows"]
+    data["claims"]["sources"]["data"]["rows"] = [r for r in rows if "/templates/" not in r[0]]
+    source.write_text(json.dumps(data, indent=2))
