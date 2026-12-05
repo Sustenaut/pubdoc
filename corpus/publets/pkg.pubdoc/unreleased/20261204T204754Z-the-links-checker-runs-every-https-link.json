@@ -1,0 +1,4 @@
+{
+  "category": "added",
+  "change": "The links checker runs: every https link in a doc's sources must answer (integrations' web.links, through pubint 0.23.1) and every {pub} role must name a publet; an http link is noted, not tried"
+}

@@ -10,19 +10,27 @@ anything.
 
     build         every variant and layout the doc keeps builds, and no tool
                   warns of a missing font or an unresolved reference
-    links         not yet available
-    spelling      not yet available
+    links         every https link in the doc's sources answers (integrations'
+                  web.links), and every {pub} role names a publet of the
+                  repository's publets-local.json; an http link is noted,
+                  not tried
+    spelling      codespell over the doc's sources finds nothing, the
+                  project's words.txt (one word a line) aside; run through
+                  integrations' local.tools, so a missing codespell skips it
     private-info  not yet available
 """
 
 from __future__ import annotations
 
+import json
 import re
 import subprocess
 from collections.abc import Callable
 from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any
 
-from . import registry
+from . import projects, registry
 from .projects import Doc
 
 PASSED, FAILED, SKIPPED = "passed", "failed", "skipped"
@@ -46,10 +54,11 @@ class Result:
     version: str
     status: str
     findings: list[str] = field(default_factory=list)
+    notes: list[str] = field(default_factory=list)  # said, but not why it failed
 
     def lines(self) -> list[str]:
         head = f"{self.checker} ({self.version}): {self.status}"
-        return [head, *(f"  {f}" for f in self.findings)]
+        return [head, *(f"  {f}" for f in self.findings), *(f"  note: {n}" for n in self.notes)]
 
 
 @dataclass
@@ -58,6 +67,13 @@ class Context:
     this module, so it is handed in rather than imported."""
     build: Callable[[Doc, list[str]], str | None]
     tool_versions: Callable[[], str]
+    # integrations' web.links client (`resolve(url)`), or its FakeLinks in a test.
+    links: Any = None
+    links_version: str = ""
+    # integrations' Caller, which runs codespell as local.tools' codespell-local.
+    caller: Any = None
+    # Each URL's answer, once per review, however many docs cite it.
+    resolved: dict[str, Any] = field(default_factory=dict)
 
 
 def warnings(output: list[str]) -> list[str]:
@@ -80,8 +96,80 @@ def check_build(doc: Doc, context: Context) -> Result:
     return Result("build", context.tool_versions(), FAILED if findings else PASSED, findings)
 
 
+def sources(doc: Doc) -> list[Path]:
+    """The Markdown files the doc's renders are made from (its own parts and the
+    shared ones they start from), each once, and each one's refs.bib beside it."""
+    found: list[Path] = []
+    for render in doc.renders():
+        for path in (render.source, render.source.parent / "refs.bib"):
+            if path.is_file() and path not in found:
+                found.append(path)
+    return found
+
+
+URL = re.compile(r"\bhttps?://[^\s<>()\[\]{}\"'`|\\]+")
+PUB_ROLE = re.compile(r"\{pub\}`([^`]+)`")
+TRAILING = ".,;:!?*_"
+
+
+def publets(doc: Doc) -> dict[str, Any] | None:
+    """The repository's publets-local.json, the names {pub} may use, found upwards from the doc."""
+    for directory in [doc.path, *doc.path.parents]:
+        file = directory / "publets-local.json"
+        if file.is_file():
+            return json.loads(file.read_text(encoding="utf-8"))
+    return None
+
+
+def check_links(doc: Doc, context: Context) -> Result:
+    findings: list[str] = []
+    notes: list[str] = []
+    names = publets(doc)
+    for path in sources(doc):
+        where = projects.shown(path)
+        for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
+            for found in URL.finditer(line):
+                url = found.group().rstrip(TRAILING)
+                if not url.startswith("https://"):
+                    notes.append(f"{where}:{number}: {url}: not https, not tried")
+                    continue
+                if url not in context.resolved:
+                    context.resolved[url] = context.links.resolve(url)
+                answer = context.resolved[url]
+                if not answer.ok:
+                    findings.append(f"{where}:{number}: {url}: {answer.detail or 'no answer'}")
+            for role in PUB_ROLE.finditer(line):
+                name = role.group(1).strip()
+                if names is None:
+                    findings.append(f"{where}:{number}: {{pub}}`{name}`: there is no publets-local.json "
+                                    "above the doc to name publets")
+                elif name not in names:
+                    findings.append(f"{where}:{number}: {{pub}}`{name}` names no publet in publets-local.json")
+    return Result("links", context.links_version, FAILED if findings else PASSED, findings, notes)
+
+
+def check_spelling(doc: Doc, context: Context) -> Result:
+    from integrations.calls import Unavailable
+    files = [p for p in sources(doc) if p.suffix == ".md"]
+    words = doc.project.path / "words.txt"
+    ignore = ["--ignore-words", str(words)] if words.is_file() else []
+    try:
+        version = context.caller.run("local.tools", "codespell-local", ["codespell", "--version"]).text().strip()
+        result = context.caller.run("local.tools", "codespell-local",
+                                    ["codespell", *ignore, *[str(f) for f in files]])
+    except Unavailable:
+        return Result("spelling", "codespell: not installed", SKIPPED, ["codespell is not installed, so it was not run"])
+    findings = [projects.shown(Path(line.split(":", 1)[0])) + ":" + line.split(":", 1)[1]
+                if ":" in line else line for line in result.text().splitlines() if line.strip()]
+    if result.exit not in (0, 65) and not findings:
+        findings = [f"codespell exited {result.exit}: {result.error_text().strip()[:300]}"]
+    return Result("spelling", f"codespell {version}", FAILED if result.exit else PASSED, findings)
+
+
 CHECKS: dict[str, Callable[[Doc, Context], Result]] = {
     "build": check_build,
+    "links": check_links,
+    "spelling": check_spelling,
 }
 
 

@@ -29,8 +29,8 @@ TEMPLATE_FORMATS = ("pdf",)
 
 CHECKERS: dict[str, Plugin] = {
     "build": Plugin("every variant and layout of the doc builds, with no missing font or reference", True),
-    "links": Plugin("every link resolves"),
-    "spelling": Plugin("no unknown words"),
+    "links": Plugin("every https link answers, and every {pub} role names a publet", True),
+    "spelling": Plugin("codespell finds nothing, the project's words.txt aside", True),
     "private-info": Plugin("no private information in a public render"),
 }
 
