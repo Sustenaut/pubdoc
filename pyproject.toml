@@ -6,7 +6,7 @@ build-backend = "setuptools.build_meta"
 # The distribution is pubdocrules (PyPI's "pubdoc" is another project); the
 # package imported and the command are pubdoc.
 name = "pubdocrules"
-version = "0.7.1"
+version = "0.7.2"
 description = "Build, preview and approve MyST documents as Typst PDFs, with publet links; each repository keeps its own Typst templates."
 readme = "README.md"
 license = "Apache-2.0"
