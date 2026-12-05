@@ -146,3 +146,30 @@ Feature: pubdoc review runs a doc's automatic review steps
     And it prints "links: skipped (frozen as sent)"
     And it prints "spelling: skipped (frozen as sent)"
     And it prints "reviewed 1 doc(s): 1 passed"
+
+  Scenario: --only runs just the named checkers of each doc's
+    Given in "job-applications/project.yml" "automatic: [build]" becomes "automatic: [build, links]"
+    When I run pubdoc "review" "--automatic" "--only" "links" "job-applications/acme"
+    Then it succeeds
+    And it prints "links (pubint"
+    And it does not print "build ("
+
+  Scenario: --advisory says a checker's findings as notes that block nothing
+    Given in "job-applications/project.yml" "automatic: [build]" becomes "automatic: [build, spelling]"
+    And codespell is installed
+    And the file "job-applications/acme/letter.md" reads "# Motivation\n\nI would recieve your answer gladly."
+    When I run pubdoc "review" "--automatic" "--advisory" "spelling" "job-applications/acme"
+    Then it succeeds
+    And it prints "spelling (codespell 2.4.3): passed (advisory)"
+    And it prints "note: advisory: job-applications/acme/letter.md:3: recieve ==> receive"
+    And it prints "reviewed 1 doc(s): 1 passed"
+
+  Scenario: --json writes each result as a fact
+    When I run pubdoc "review" "--automatic" "--json" "facts.jsonl" "job-applications/acme"
+    Then it succeeds
+    And "facts.jsonl" holds one fact for "job-applications/acme" "build" "passed"
+
+  Scenario: --only or --advisory naming no checker is refused
+    When I run pubdoc "review" "--automatic" "--only" "links-check"
+    Then the exit code is 2
+    And stderr mentions "no checker 'links-check'"

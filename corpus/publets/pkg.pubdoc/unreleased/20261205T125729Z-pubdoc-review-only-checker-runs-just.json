@@ -1,0 +1,4 @@
+{
+  "category": "added",
+  "change": "pubdoc review --only CHECKER runs just that checker of each doc's, --advisory CHECKER says its findings as notes that block nothing (passed (advisory)), and --json FILE writes each result as a JSON line, a fact for a history kept elsewhere"
+}
