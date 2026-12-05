@@ -2,7 +2,7 @@
   "claims": {
     "identity": {
       "class": "archival",
-      "content": "pubdoc 0.7.3 is released as v0.7.3 from commit a2fc4ca661b924a2599ae4677818f3926fdb4f05.",
+      "content": "pubdoc 0.7.4 is released as v0.7.4 from commit befcab58b137b48b81adcafb32363547f53b9050.",
       "data": {
         "columns": [
           {
@@ -27,25 +27,25 @@
         "rows": [
           [
             "pubdoc",
-            "0.7.3",
+            "0.7.4",
             "",
             "",
-            "v0.7.3",
-            "a2fc4ca661b924a2599ae4677818f3926fdb4f05"
+            "v0.7.4",
+            "befcab58b137b48b81adcafb32363547f53b9050"
           ]
         ]
       },
-      "scope": "the published release v0.7.3 of pubdoc",
+      "scope": "the published release v0.7.4 of pubdoc",
       "sources": [
         {
           "ref": "pubdoc",
-          "revision": "a2fc4ca661b924a2599ae4677818f3926fdb4f05"
+          "revision": "befcab58b137b48b81adcafb32363547f53b9050"
         }
       ]
     },
     "release": {
       "class": "archival",
-      "content": "pubdoc 0.7.3 was released on 2026-12-05 from commit a2fc4ca661b924a2599ae4677818f3926fdb4f05 with these changes.",
+      "content": "pubdoc 0.7.4 was released on 2026-12-05 from commit befcab58b137b48b81adcafb32363547f53b9050 with these changes.",
       "data": {
         "columns": [
           {
@@ -57,19 +57,19 @@
         ],
         "rows": [
           [
-            "fixed",
-            "The links checker resolves a {pub} role as pub-plugin.mjs does (a trailing + for the plural, the name in any case), and the spelling checker leaves the words inside a link alone (codespell --uri-ignore-words-list '*')"
+            "added",
+            "doc.yml's frozen: true keeps a doc exactly as signed: review runs only its build checker (the others skipped as frozen, which passes), check refuses a change to its sources since its newest version, and approve makes no new version until frozen is removed"
           ]
         ]
       },
       "depends": [
         "#identity"
       ],
-      "scope": "the published release v0.7.3 of pubdoc",
+      "scope": "the published release v0.7.4 of pubdoc",
       "sources": [
         {
           "ref": "pubdoc",
-          "revision": "a2fc4ca661b924a2599ae4677818f3926fdb4f05"
+          "revision": "befcab58b137b48b81adcafb32363547f53b9050"
         }
       ]
     }
