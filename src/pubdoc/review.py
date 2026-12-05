@@ -140,10 +140,13 @@ def check_links(doc: Doc, context: Context) -> Result:
                     findings.append(f"{where}:{number}: {url}: {answer.detail or 'no answer'}")
             for role in PUB_ROLE.finditer(line):
                 name = role.group(1).strip()
+                # As pub-plugin.mjs resolves it: a trailing + asks for the plural, and
+                # local names are lower case.
+                local = name.removesuffix("+").lower()
                 if names is None:
                     findings.append(f"{where}:{number}: {{pub}}`{name}`: there is no publets-local.json "
                                     "above the doc to name publets")
-                elif name not in names:
+                elif local not in names:
                     findings.append(f"{where}:{number}: {{pub}}`{name}` names no publet in publets-local.json")
     return Result("links", context.links_version, FAILED if findings else PASSED, findings, notes)
 
@@ -155,8 +158,9 @@ def check_spelling(doc: Doc, context: Context) -> Result:
     ignore = ["--ignore-words", str(words)] if words.is_file() else []
     try:
         version = context.caller.run("local.tools", "codespell-local", ["codespell", "--version"]).text().strip()
+        # Words inside a link are the link's (ore.exeter.ac.uk), not the doc's prose.
         result = context.caller.run("local.tools", "codespell-local",
-                                    ["codespell", *ignore, *[str(f) for f in files]])
+                                    ["codespell", "--uri-ignore-words-list", "*", *ignore, *[str(f) for f in files]])
     except Unavailable:
         return Result("spelling", "codespell: not installed", SKIPPED, ["codespell is not installed, so it was not run"])
     findings = [projects.shown(Path(line.split(":", 1)[0])) + ":" + line.split(":", 1)[1]
