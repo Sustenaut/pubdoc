@@ -176,6 +176,19 @@ project moves on:
 templates: {letter-pdf: ../templates/cv-sidebar-2026-09, cv-pdf: ../templates/cv-sidebar-2026-09}
 ```
 
+`frozen: true` in a `doc.yml` keeps a doc exactly as it was signed, such as
+an application as it was sent:
+
+- `review --automatic` runs only its `build` checker; its others say
+  `skipped (frozen as sent)`, which counts as passed, never silently.
+- `check` refuses a change to what it is made from since each variant's
+  newest version (`corpus/publets/<slug>/publet.json` lists the sources by
+  sha256): a file of its own directory but `doc.yml` changed, added or gone,
+  or a shared part its renders read changed. `project.yml` and the shared
+  parts it does not read may change; a frozen doc with no signed version is
+  refused.
+- `approve` makes no new version of it: remove `frozen` first.
+
 [examples/job-applications/](examples/job-applications/) is a complete
 project with two docs.
 

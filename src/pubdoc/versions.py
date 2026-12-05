@@ -194,6 +194,51 @@ def source_rows(doc: Doc, files: dict[Path, bytes]) -> list[list[str]]:
     return [[path, rows[path]] for path in sorted(rows)]
 
 
+def frozen_sources(doc: Doc) -> dict[str, Path]:
+    """What a frozen doc is made from, by its path from the repository's root: every
+    file in its own directory but doc.yml (and its versions and build), and the shared
+    part files its renders read. project.yml and the shared parts it does not read are
+    not the doc's, and may change."""
+    root = projects.repo_root(doc.project.path).resolve()
+    found: dict[str, Path] = {}
+    for here, dirs, files in os.walk(doc.path):
+        dirs[:] = [d for d in dirs if not (Path(here) == doc.path and d in ("build", "versions"))
+                   and not d.startswith(".")]
+        for f in files:
+            path = Path(here) / f
+            if path != doc.path / projects.DOC_FILE:
+                found[os.path.relpath(path.resolve(), root)] = path
+    for render in doc.renders():
+        found.setdefault(os.path.relpath(render.source.resolve(), root), render.source)
+    return found
+
+
+def frozen_problems(doc: Doc) -> list[str]:
+    """Why a doc marked frozen is not as its newest signed version records it, if
+    it is not: each variant's newest publet source (corpus/publets/<slug>/publet.json)
+    lists every source by path and sha256."""
+    corpus = settings.of(doc.project).corpus
+    problems = []
+    for variant in doc.variants():
+        source_file = corpus / "publets" / slug(doc, variant) / "publet.json"
+        if not source_file.is_file():
+            problems.append(f"frozen, and {variant} has no signed version to keep")
+            continue
+        rows = json.loads(source_file.read_text(encoding="utf-8"))["claims"]["sources"]["data"]["rows"]
+        signed = {path: sha for path, sha in rows}
+        for path, file in sorted(frozen_sources(doc).items()):
+            if path not in signed:
+                problems.append(f"frozen, and {path} is not among the sources {variant} was signed from")
+            elif storage.sha256(file.read_bytes()) != signed[path]:
+                problems.append(f"frozen, and {path} has changed since {variant} was signed")
+        own = os.path.relpath(doc.path.resolve(), projects.repo_root(doc.project.path).resolve())
+        for path in sorted(signed):
+            if path.startswith(own + os.sep) and path != os.path.join(own, projects.DOC_FILE) \
+                    and path not in frozen_sources(doc):
+                problems.append(f"frozen, and {path}, which {variant} was signed from, is gone")
+    return problems
+
+
 def columns(names: list[str]) -> list[dict]:
     return [{"name": n} for n in names]
 

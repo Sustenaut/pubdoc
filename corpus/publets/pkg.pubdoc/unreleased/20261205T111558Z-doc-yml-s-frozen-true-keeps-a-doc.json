@@ -1,0 +1,4 @@
+{
+  "category": "added",
+  "change": "doc.yml's frozen: true keeps a doc exactly as signed: review runs only its build checker (the others skipped as frozen, which passes), check refuses a change to its sources since its newest version, and approve makes no new version until frozen is removed"
+}

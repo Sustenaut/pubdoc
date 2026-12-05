@@ -136,3 +136,13 @@ Feature: pubdoc review runs a doc's automatic review steps
     When I run pubdoc "review" "--automatic" "job-applications/acme"
     Then it succeeds
     And it prints "spelling (codespell 2.4.3): passed"
+
+  Scenario: A frozen doc runs only build; its other checkers are skipped as frozen, which passes
+    Given in "job-applications/project.yml" "automatic: [build]" becomes "automatic: [build, links, spelling]"
+    And the file "job-applications/acme/doc.yml" reads "frozen: true"
+    When I run pubdoc "review" "--automatic" "job-applications/acme"
+    Then it succeeds
+    And it prints "build (typst 0.15.1 (stand-in); curvenote 0.17.2): passed"
+    And it prints "links: skipped (frozen as sent)"
+    And it prints "spelling: skipped (frozen as sent)"
+    And it prints "reviewed 1 doc(s): 1 passed"
