@@ -169,6 +169,15 @@ Feature: pubdoc review runs a doc's automatic review steps
     Then it succeeds
     And "facts.jsonl" holds one fact for "job-applications/acme" "build" "passed"
 
+  Scenario: --json keeps an advisory checker's own verdict
+    Given in "job-applications/project.yml" "automatic: [build]" becomes "automatic: [build, spelling]"
+    And codespell is installed
+    And the file "job-applications/acme/letter.md" reads "# Motivation\n\nI would recieve your answer gladly."
+    When I run pubdoc "review" "--automatic" "--only" "spelling" "--advisory" "spelling" "--json" "facts.jsonl" "job-applications/acme"
+    Then it succeeds
+    And it prints "spelling (codespell 2.4.3): passed (advisory)"
+    And "facts.jsonl" holds one advisory fact for "job-applications/acme" "spelling" "failed" finding "job-applications/acme/letter.md:3: recieve ==> receive"
+
   Scenario: --only or --advisory naming no checker is refused
     When I run pubdoc "review" "--automatic" "--only" "links-check"
     Then the exit code is 2

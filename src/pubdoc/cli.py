@@ -471,8 +471,8 @@ def cmd_review(args: argparse.Namespace) -> int:
     for doc in docs:
         checkers = [c for c in review.automatic(doc) if not args.only or c in args.only]
         results = [review.run(doc, checker, context) for checker in checkers]
+        facts.extend(review.record(doc, r, at, version(), advisory=r.checker in args.advisory) for r in results)
         results = [review.advisory(r) if r.checker in args.advisory else r for r in results]
-        facts.extend(review.record(doc, r, at, version()) for r in results)
         print(doc.label)
         for result in results:
             for line in result.lines():

@@ -199,11 +199,13 @@ def advisory(result: Result) -> Result:
                   [*(f"advisory: {f}" for f in result.findings), *result.notes])
 
 
-def record(doc: Doc, result: Result, at: str, pubdoc: str) -> dict:
-    """One result as a fact: a line of --json's file, for a history kept elsewhere."""
+def record(doc: Doc, result: Result, at: str, pubdoc: str, *, advisory: bool = False) -> dict:
+    """One result as a fact: a line of --json's file, for a history kept elsewhere.
+    It is the checker's own verdict, taken before --advisory says it as notes:
+    `advisory` says only that the run let it block nothing."""
     return {"doc": doc.label, "checker": result.checker, "version": result.version,
             "status": result.status, "findings": result.findings, "notes": result.notes,
-            "at": at, "pubdoc": pubdoc}
+            "advisory": advisory, "at": at, "pubdoc": pubdoc}
 
 
 def automatic(doc: Doc) -> list[str]:

@@ -239,8 +239,10 @@ checker of each doc's (repeat for more): a nightly job's `--only links`.
 `passed (advisory)`: a pull request's `--advisory links`, whose answer depends
 on the world (a host down or refusing a datacenter's address), not on the
 change. `--json FILE` also writes each result as a JSON line (doc, checker,
-version, status, findings, notes, when, pubdoc's version): a fact for a
-history kept elsewhere, such as observability's.
+version, status, findings, notes, advisory, when, pubdoc's version): a fact
+for a history kept elsewhere, such as observability's. A fact is the checker's
+own verdict: an advisory checker that found something is `failed` there, with
+its findings, and `advisory` true.
 
 `check` validates each `project.yml` and `doc.yml` against the schema,
 then every name they refer to: a layout's part, template, exporter and

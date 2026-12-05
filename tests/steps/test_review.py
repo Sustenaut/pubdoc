@@ -75,4 +75,16 @@ def holds_fact(repo, path, doc, checker, status):
     assert len(facts) == 1, facts
     fact = facts[0]
     assert (fact["doc"], fact["checker"], fact["status"]) == (doc, checker, status), fact
-    assert set(fact) == {"doc", "checker", "version", "status", "findings", "notes", "at", "pubdoc"}, fact
+    assert set(fact) == {"doc", "checker", "version", "status", "findings", "notes", "advisory", "at", "pubdoc"}, fact
+    assert fact["advisory"] is False, fact
+
+
+@then(parsers.parse('"{path}" holds one advisory fact for "{doc}" "{checker}" "{status}" finding "{finding}"'))
+def holds_advisory_fact(repo, path, doc, checker, status, finding):
+    import json
+    facts = [json.loads(line) for line in (repo / path).read_text().splitlines()]
+    assert len(facts) == 1, facts
+    fact = facts[0]
+    assert (fact["doc"], fact["checker"], fact["status"], fact["advisory"]) == (doc, checker, status, True), fact
+    assert fact["findings"] == [finding], fact
+    assert not any(n.startswith("advisory:") for n in fact["notes"]), fact
