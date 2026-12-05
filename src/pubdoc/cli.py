@@ -202,6 +202,10 @@ def cmd_check(args: argparse.Namespace) -> int:
         project, found, said = load_checked(file)
         problems.extend(found)
         notes.update(said)
+        for doc in project.docs if project else []:
+            if doc.config.get("frozen"):
+                problems.extend(Problem(doc.path / projects.DOC_FILE, message)
+                                for message in versions.frozen_problems(doc))
         docs += len(project.docs) if project else 0
         roots.add(projects.repo_root(file.parent).resolve())
     for root in sorted(roots):
@@ -544,6 +548,9 @@ def approver(doc: Doc) -> str:
 def cmd_approve(args: argparse.Namespace) -> int:
     """Build, upload, sign and record a version of each variant asked for."""
     doc = one_doc(args.name)
+    if doc.config.get("frozen"):
+        die(f"{doc.label} is frozen: it is kept exactly as signed. To make a new version, "
+            f"remove `frozen` from {projects.shown(doc.path / projects.DOC_FILE)} first")
     variants = [args.variant] if args.variant else doc.variants()
     for v in variants:
         if v not in doc.variants():

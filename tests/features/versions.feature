@@ -239,3 +239,32 @@ Feature: Approving a doc makes a signed version, its renders in storage
     When I run pubdoc "verify"
     Then the exit code is 1
     And stderr mentions "engineering's newest version is not the corpus's"
+
+  Scenario: A frozen doc whose sources are as signed checks
+    Given pubdoc "approve" "job-applications/globex" has run
+    And in "job-applications/globex/doc.yml" "layouts: [letter-pdf, cv-pdf]" becomes "layouts: [letter-pdf, cv-pdf]\nfrozen: true"
+    When I run pubdoc "check"
+    Then it succeeds
+
+  Scenario: check refuses a change to a frozen doc's sources since it was signed
+    Given pubdoc "approve" "job-applications/globex" has run
+    And in "job-applications/globex/doc.yml" "layouts: [letter-pdf, cv-pdf]" becomes "layouts: [letter-pdf, cv-pdf]\nfrozen: true"
+    And in "job-applications/globex/letter.md" "Dear" becomes "Dearest"
+    When I run pubdoc "check"
+    Then the exit code is 1
+    And stderr mentions "job-applications/globex/doc.yml: frozen, and job-applications/globex/letter.md has changed since engineering was signed"
+
+  Scenario: check refuses a frozen doc with no signed version to keep
+    Given in "job-applications/globex/doc.yml" "layouts: [letter-pdf, cv-pdf]" becomes "layouts: [letter-pdf, cv-pdf]\nfrozen: true"
+    When I run pubdoc "check"
+    Then the exit code is 1
+    And stderr mentions "job-applications/globex/doc.yml: frozen, and engineering has no signed version to keep"
+
+  Scenario: approve makes no new version of a frozen doc
+    Given pubdoc "approve" "job-applications/globex" has run
+    And in "job-applications/globex/doc.yml" "layouts: [letter-pdf, cv-pdf]" becomes "layouts: [letter-pdf, cv-pdf]\nfrozen: true"
+    And everything is committed
+    When I run pubdoc "approve" "job-applications/globex"
+    Then the exit code is 1
+    And stderr mentions "job-applications/globex is frozen: it is kept exactly as signed"
+    And stderr mentions "remove `frozen` from job-applications/globex/doc.yml first"

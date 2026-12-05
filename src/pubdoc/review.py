@@ -34,6 +34,8 @@ from . import projects, registry
 from .projects import Doc
 
 PASSED, FAILED, SKIPPED = "passed", "failed", "skipped"
+# A frozen doc's checkers but build: skipped on purpose, which counts as passed.
+FROZEN = "skipped (frozen as sent)"
 
 # A tool's warning that a render silently differs from its source: a font
 # fell back to another, or a reference, citation or label resolved to
@@ -57,7 +59,7 @@ class Result:
     notes: list[str] = field(default_factory=list)  # said, but not why it failed
 
     def lines(self) -> list[str]:
-        head = f"{self.checker} ({self.version}): {self.status}"
+        head = f"{self.checker}{f' ({self.version})' if self.version else ''}: {self.status}"
         return [head, *(f"  {f}" for f in self.findings), *(f"  note: {n}" for n in self.notes)]
 
 
@@ -178,6 +180,9 @@ CHECKS: dict[str, Callable[[Doc, Context], Result]] = {
 
 
 def run(doc: Doc, checker: str, context: Context) -> Result:
+    if doc.config.get("frozen") and checker != "build":
+        # Kept exactly as signed: what it says may not change, so only its build is checked.
+        return Result(checker, "", FROZEN)
     if checker not in CHECKS or not registry.CHECKERS[checker].implemented:
         return Result(checker, "not yet available", SKIPPED, ["this pubdoc cannot run it yet, so it was not run"])
     return CHECKS[checker](doc, context)

@@ -10,6 +10,7 @@
     "layouts": {"$ref": "project.schema.json#/$defs/names", "description": "The project layouts this doc is rendered in."},
     "review": {"$ref": "project.schema.json#/$defs/review"},
     "publish": {"type": "array", "items": {"$ref": "project.schema.json#/$defs/publication"}},
+    "frozen": {"type": "boolean", "description": "The doc is kept exactly as it was signed (an application as sent): review runs only its build checker, check refuses a change to its sources since its newest version, and approve makes no new version until this is removed."},
     "templates": {"type": "object", "additionalProperties": {"type": "string", "minLength": 1}, "description": "Another template for a layout of the project's that a template renders, by layout name: a path (holding a /) relative to the doc's directory to a template directory in the repository."}
   }
 }
