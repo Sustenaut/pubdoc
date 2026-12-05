@@ -9,6 +9,6 @@ coverage==7.16.2
 pyyaml==6.0.3
 jsonschema==4.26.0
 # integrations' clients: web.links for the links checker, local.tools' Caller for codespell.
-pubint @ https://github.com/Sustenaut/integrations/releases/download/v0.23.1/pubint-0.23.1-py3-none-any.whl
+pubint @ https://github.com/Sustenaut/integrations/releases/download/v0.23.2/pubint-0.23.2-py3-none-any.whl
 # The spelling checker runs codespell; the suite runs the real one, at this version.
 codespell==2.4.3
