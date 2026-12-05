@@ -184,9 +184,15 @@ an application as it was sent:
 - `check` refuses a change to what it is made from since each variant's
   newest version (`corpus/publets/<slug>/publet.json` lists the sources by
   sha256): a file of its own directory but `doc.yml` changed, added or gone,
-  or a shared part its renders read changed. `project.yml` and the shared
-  parts it does not read may change; a frozen doc with no signed version is
-  refused.
+  a shared part its renders read changed, a file of a template directory
+  its renders use changed, added or gone, or `doc.yml`'s `variants`,
+  `layouts` or `templates` changed. `approve` records the templates' files
+  among a version's sources; a version signed before it did is held to its
+  templates and `doc.yml` as they were at its commit, read with git (a clone
+  without that commit gets a note). `project.yml` and the shared parts it
+  does not read may change; a frozen doc with no signed version is refused.
+  Each refusal says the way out: put it back, copy a shared part or template
+  as it was into the doc's own, or remove `frozen` and approve a new version.
 - `approve` makes no new version of it: remove `frozen` first.
 
 [examples/job-applications/](examples/job-applications/) is a complete

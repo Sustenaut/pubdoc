@@ -204,8 +204,11 @@ def cmd_check(args: argparse.Namespace) -> int:
         notes.update(said)
         for doc in project.docs if project else []:
             if doc.config.get("frozen"):
-                problems.extend(Problem(doc.path / projects.DOC_FILE, message)
-                                for message in versions.frozen_problems(doc))
+                for message in versions.frozen_problems(doc):
+                    if message.startswith("note: "):
+                        notes.add(message.removeprefix("note: "))
+                    else:
+                        problems.append(Problem(doc.path / projects.DOC_FILE, message))
         docs += len(project.docs) if project else 0
         roots.add(projects.repo_root(file.parent).resolve())
     for root in sorted(roots):

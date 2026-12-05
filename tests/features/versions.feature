@@ -268,3 +268,37 @@ Feature: Approving a doc makes a signed version, its renders in storage
     Then the exit code is 1
     And stderr mentions "job-applications/globex is frozen: it is kept exactly as signed"
     And stderr mentions "remove `frozen` from job-applications/globex/doc.yml first"
+
+  Scenario: check refuses a change to a frozen doc's template, which approve now records
+    Given pubdoc "approve" "job-applications/globex" has run
+    And in "job-applications/globex/doc.yml" "layouts: [letter-pdf, cv-pdf]" becomes "layouts: [letter-pdf, cv-pdf]\nfrozen: true"
+    And in "job-applications/templates/plain/template.typ" "#set" becomes "#set text(size: 11pt)\n#set"
+    When I run pubdoc "check"
+    Then the exit code is 1
+    And stderr mentions "job-applications/globex/doc.yml: frozen, and the template file job-applications/templates/plain/template.typ is not the one engineering was signed with: copy the template as it was into a directory of job-applications/globex's own and name it in doc.yml's templates, or remove `frozen` and approve a new version"
+
+  Scenario: A version signed before templates were recorded is held to its template at its commit
+    Given pubdoc "approve" "job-applications/globex" has run
+    And globex's version records no template files, as one signed before this release
+    And in "job-applications/globex/doc.yml" "layouts: [letter-pdf, cv-pdf]" becomes "layouts: [letter-pdf, cv-pdf]\nfrozen: true"
+    And in "job-applications/templates/plain/template.typ" "#set" becomes "#set text(size: 11pt)\n#set"
+    When I run pubdoc "check"
+    Then the exit code is 1
+    And stderr mentions "frozen, and the template file job-applications/templates/plain/template.typ is not as it was at"
+    And stderr mentions "where engineering was signed: copy the template as it was"
+
+  Scenario: check refuses a change to a frozen doc's render keys in doc.yml
+    Given pubdoc "approve" "job-applications/globex" has run
+    And in "job-applications/globex/doc.yml" "layouts: [letter-pdf, cv-pdf]" becomes "layouts: [letter-pdf]\nfrozen: true"
+    When I run pubdoc "check"
+    Then the exit code is 1
+    And stderr mentions "frozen, and doc.yml's layouts is not as it was at"
+    And stderr mentions "put it back, or remove `frozen` and approve a new version"
+
+  Scenario: A change to a shared part a frozen doc reads says to copy it in
+    Given pubdoc "approve" "job-applications/globex" has run
+    And in "job-applications/globex/doc.yml" "layouts: [letter-pdf, cv-pdf]" becomes "layouts: [letter-pdf, cv-pdf]\nfrozen: true"
+    And in "job-applications/shared/base-cv/cv.md" "# " becomes "# Now "
+    When I run pubdoc "check"
+    Then the exit code is 1
+    And stderr mentions "frozen, and job-applications/shared/base-cv/cv.md has changed since engineering was signed: copy job-applications/shared/base-cv/cv.md as it was into job-applications/globex as the doc's own part, or remove `frozen` and approve a new version"
