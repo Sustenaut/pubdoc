@@ -36,6 +36,8 @@ from .projects import Doc
 PASSED, FAILED, SKIPPED = "passed", "failed", "skipped"
 # A frozen doc's checkers but build: skipped on purpose, which counts as passed.
 FROZEN = "skipped (frozen as sent)"
+# A checker run with --advisory: what it found is said as notes and blocks nothing.
+ADVISORY = "passed (advisory)"
 
 # A tool's warning that a render silently differs from its source: a font
 # fell back to another, or a reference, citation or label resolved to
@@ -186,6 +188,24 @@ def run(doc: Doc, checker: str, context: Context) -> Result:
     if checker not in CHECKS or not registry.CHECKERS[checker].implemented:
         return Result(checker, "not yet available", SKIPPED, ["this pubdoc cannot run it yet, so it was not run"])
     return CHECKS[checker](doc, context)
+
+
+def advisory(result: Result) -> Result:
+    """A failed result said as notes that block nothing, as a pull request's CI
+    takes a checker whose answer depends on the world, not the change (links)."""
+    if result.status != FAILED:
+        return result
+    return Result(result.checker, result.version, ADVISORY, [],
+                  [*(f"advisory: {f}" for f in result.findings), *result.notes])
+
+
+def record(doc: Doc, result: Result, at: str, pubdoc: str, *, advisory: bool = False) -> dict:
+    """One result as a fact: a line of --json's file, for a history kept elsewhere.
+    It is the checker's own verdict, taken before --advisory says it as notes:
+    `advisory` says only that the run let it block nothing."""
+    return {"doc": doc.label, "checker": result.checker, "version": result.version,
+            "status": result.status, "findings": result.findings, "notes": result.notes,
+            "advisory": advisory, "at": at, "pubdoc": pubdoc}
 
 
 def automatic(doc: Doc) -> list[str]:

@@ -233,6 +233,17 @@ codespell installed, `spelling` is skipped. A checker pubdoc declares but cannot
 never `passed`, and its doc is not checked. `review` exits non-zero unless
 every doc passed, so CI can run it on every pull request.
 
+Three options shape a run for where it runs. `--only CHECKER` runs just that
+checker of each doc's (repeat for more): a nightly job's `--only links`.
+`--advisory CHECKER` says that checker's findings as notes and counts it
+`passed (advisory)`: a pull request's `--advisory links`, whose answer depends
+on the world (a host down or refusing a datacenter's address), not on the
+change. `--json FILE` also writes each result as a JSON line (doc, checker,
+version, status, findings, notes, advisory, when, pubdoc's version): a fact
+for a history kept elsewhere, such as observability's. A fact is the checker's
+own verdict: an advisory checker that found something is `failed` there, with
+its findings, and `advisory` true.
+
 `check` validates each `project.yml` and `doc.yml` against the schema,
 then every name they refer to: a layout's part, template, exporter and
 format, each publication's layouts, variants and place, each review step's

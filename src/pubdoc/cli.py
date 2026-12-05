@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import argparse
 import datetime
+import json
 import os
 import re
 import shutil
@@ -460,21 +461,31 @@ def cmd_review(args: argparse.Namespace) -> int:
             die("no projects here: no project.yml in this repository")
         for file in files:
             docs.extend(project_or_die(file).docs)
+    for name in [*args.only, *args.advisory]:
+        if name not in registry.CHECKERS:
+            die(f"no checker {name!r} ({', '.join(registry.CHECKERS)})", 2)
     context = review_context(resolve_typst())
     outcome = {"passed": 0, "failed": 0, "not checked": 0}
+    at = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    facts: list[dict] = []
     for doc in docs:
-        results = [review.run(doc, checker, context) for checker in review.automatic(doc)]
+        checkers = [c for c in review.automatic(doc) if not args.only or c in args.only]
+        results = [review.run(doc, checker, context) for checker in checkers]
+        facts.extend(review.record(doc, r, at, version(), advisory=r.checker in args.advisory) for r in results)
+        results = [review.advisory(r) if r.checker in args.advisory else r for r in results]
         print(doc.label)
         for result in results:
             for line in result.lines():
                 print(f"  {line}")
         if not results:
-            print("  no automatic review steps")
+            print("  no automatic review steps" + (f" among {', '.join(args.only)}" if args.only else ""))
         statuses = {r.status for r in results}
         key = ("failed" if review.FAILED in statuses
                else "not checked" if review.SKIPPED in statuses else "passed")
         outcome[key] += 1
     print(f"reviewed {len(docs)} doc(s): " + ", ".join(f"{n} {k}" for k, n in outcome.items() if n))
+    if args.json:
+        Path(args.json).write_text("".join(json.dumps(f, sort_keys=True) + "\n" for f in facts), encoding="utf-8")
     return 1 if outcome["failed"] or outcome["not checked"] else 0
 
 
@@ -848,7 +859,14 @@ def parser() -> argparse.ArgumentParser:
     add("review", cmd_review, "run each doc's review steps: with --automatic, every checker its project.yml "
         "names, each reporting its version and passed, failed or skipped; exits non-zero unless every doc passed",
         ("names", {"nargs": "*", "metavar": "doc", "help": "docs or projects (default: every doc here)"}),
-        ("--automatic", {"action": "store_true", "help": "the automatic checkers"}))
+        ("--automatic", {"action": "store_true", "help": "the automatic checkers"}),
+        ("--only", {"action": "append", "default": [], "metavar": "CHECKER",
+                    "help": "run only this checker of each doc's (again for more): a nightly job's links"}),
+        ("--advisory", {"action": "append", "default": [], "metavar": "CHECKER",
+                        "help": "say this checker's findings as notes, blocking nothing (again for more): "
+                                "a pull request's links, whose answer depends on the world"}),
+        ("--json", {"metavar": "FILE", "help": "also write each result as a JSON line to FILE, a fact "
+                                               "for a history kept elsewhere (observability)"}))
     add("preview", cmd_preview, "review-builder's watch, build and Accept loop over one PDF render",
         doc, variant, layout, port)
     add("approve", cmd_approve, "build each variant of a doc, upload its renders to storage, sign a version "
