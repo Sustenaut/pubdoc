@@ -23,7 +23,8 @@ STAND_IN = """#!/bin/sh
 echo "$(basename "$0")|$PWD|$*" >> "{log}"
 {body}
 """
-NPX = ('if [ -n "$PUBDOC_TEST_FAIL" ]; then exit 3; fi\n'
+NPX = ('echo "$TYPST_IGNORE_SYSTEM_FONTS|$TYPST_FONT_PATHS" >> "$PUBDOC_TEST_LOG.typst-env"\n'
+       'if [ -n "$PUBDOC_TEST_FAIL" ]; then exit 3; fi\n'
        'if [ -n "$PUBDOC_TEST_NPX_WARN" ]; then echo "$PUBDOC_TEST_NPX_WARN" >&2; fi\n')
 # typst compile [--creation-timestamp N] SOURCE OUTPUT: the output names
 # the timestamp, so a scenario can see which one a build asked for.
