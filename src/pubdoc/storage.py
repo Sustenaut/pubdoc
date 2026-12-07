@@ -58,7 +58,7 @@ def signed_in() -> str:
     def say(line: str) -> None:
         print(line, file=sys.stderr, flush=True)
 
-    sign_in = SignIn(Caller("Sustenaut/pubdoc", "pubdoc"), st.CLIENT, st.ISSUER)
+    sign_in = SignIn(Caller("pubdoc", "storage"), st.CLIENT, st.ISSUER)
     try:
         found = st.tokens(sign_in, st.Session(st.state_file(), sign_in), lambda: st.in_browser(sign_in, say))
     except (st.NotSignedIn, st.UnsafeFile, st.SignInFailed, IntegrationError) as e:
