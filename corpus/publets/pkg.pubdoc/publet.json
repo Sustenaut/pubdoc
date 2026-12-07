@@ -2,7 +2,7 @@
   "claims": {
     "identity": {
       "class": "archival",
-      "content": "pubdoc 0.7.4 is released as v0.7.4 from commit befcab58b137b48b81adcafb32363547f53b9050.",
+      "content": "pubdoc 0.8.0 is released as v0.8.0 from commit 0f966613ef8c2f8c7394a592ab6a5734350421d1.",
       "data": {
         "columns": [
           {
@@ -27,25 +27,25 @@
         "rows": [
           [
             "pubdoc",
-            "0.7.4",
+            "0.8.0",
             "",
             "",
-            "v0.7.4",
-            "befcab58b137b48b81adcafb32363547f53b9050"
+            "v0.8.0",
+            "0f966613ef8c2f8c7394a592ab6a5734350421d1"
           ]
         ]
       },
-      "scope": "the published release v0.7.4 of pubdoc",
+      "scope": "the published release v0.8.0 of pubdoc",
       "sources": [
         {
           "ref": "pubdoc",
-          "revision": "befcab58b137b48b81adcafb32363547f53b9050"
+          "revision": "0f966613ef8c2f8c7394a592ab6a5734350421d1"
         }
       ]
     },
     "release": {
       "class": "archival",
-      "content": "pubdoc 0.7.4 was released on 2026-12-05 from commit befcab58b137b48b81adcafb32363547f53b9050 with these changes.",
+      "content": "pubdoc 0.8.0 was released on 2026-12-07 from commit 0f966613ef8c2f8c7394a592ab6a5734350421d1 with these changes.",
       "data": {
         "columns": [
           {
@@ -58,23 +58,35 @@
         "rows": [
           [
             "added",
-            "doc.yml's frozen: true keeps a doc exactly as signed: review runs only its build checker (the others skipped as frozen, which passes), check refuses a change to its sources since its newest version, and approve makes no new version until frozen is removed"
+            "pubdoc review --only CHECKER runs just that checker of each doc's, --advisory CHECKER says its findings as notes that block nothing (passed (advisory)), and --json FILE writes each result as a JSON line, a fact for a history kept elsewhere"
+          ],
+          [
+            "added",
+            "pubdoc review --egress NODE sends links' requests out through the node a project has attached (integrations' net.exit, pubint 0.23.5); with no node attached, or a node that can't be used, links is unchecked, which blocks nothing, and its notes say why"
+          ],
+          [
+            "added",
+            "pubdoc candidate, run by the docs workflow on main: each changed doc's checks, its renders and findings as drafts in the drafts tenant (storage.drafts, never kept), and a gate on the engine's approvals page per reviewer its human steps need, for each variant (group docs-reviewers, 168 hours), its plan naming the renders by SHA-256"
+          ],
+          [
+            "changed",
+            "pubdoc's storage token, with neither PUBDOC_STORAGE_TOKEN nor GITHUB_TOKEN set, is the person's signed-in storage token from pubint's team sign-in (the session integrations storage-token keeps; a browser sign-in the first time and a day after), kept four of its five minutes, in place of the GitHub CLI's token; GITHUB_TOKEN goes once storage stops taking GitHub tokens"
           ]
         ]
       },
       "depends": [
         "#identity"
       ],
-      "scope": "the published release v0.7.4 of pubdoc",
+      "scope": "the published release v0.8.0 of pubdoc",
       "sources": [
         {
           "ref": "pubdoc",
-          "revision": "befcab58b137b48b81adcafb32363547f53b9050"
+          "revision": "0f966613ef8c2f8c7394a592ab6a5734350421d1"
         }
       ]
     }
   },
-  "created": "2026-12-05T00:00:00Z",
+  "created": "2026-12-07T00:00:00Z",
   "sections": [
     {
       "heading": "Identity",

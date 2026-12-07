@@ -1,4 +1,0 @@
-{
-  "category": "added",
-  "change": "pubdoc candidate, run by the docs workflow on main: each changed doc's checks, its renders and findings as drafts in the drafts tenant (storage.drafts, never kept), and a gate on the engine's approvals page per reviewer its human steps need, for each variant (group docs-reviewers, 168 hours), its plan naming the renders by SHA-256"
-}
