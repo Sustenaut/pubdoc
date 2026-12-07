@@ -18,10 +18,71 @@ import yaml
 from pytest_bdd import given, parsers, scenarios, then
 
 from conftest import calls, pubdoc
-from standins import POPPLER, PUB, Storage
+from standins import POPPLER, PUB, Engine, Storage
 
 scenarios("versions.feature")
 scenarios("compare.feature")
+scenarios("signoff.feature")
+
+
+@pytest.fixture
+def engine():
+    server = Engine()
+    yield server
+    server.close()
+
+
+@given("storage takes the documents and drafts tenants for the repository")
+def documents_and_drafts(repo, env, storage):
+    (repo / "pubdoc.yml").write_text(
+        f"storage: {{tenant: documents, drafts: documents-drafts, url: \"{storage.url}\"}}\n")
+    for name in ("PUBDOC_STORAGE_TOKEN", "PUBDOC_DRAFTS_TOKEN", "PUBDOC_DRAFTS_READ_TOKEN"):
+        env[name] = Storage.TOKEN
+
+
+@given("the engine takes gates for the repository")
+def engine_takes(repo, env, engine):
+    with (repo / "pubdoc.yml").open("a") as f:
+        f.write(f"engine: {{url: \"{engine.url}\"}}\n")
+    env["PUBDOC_ENGINE_TOKEN"] = Engine.TOKEN
+    env["PUBDOC_ENGINE_READ_TOKEN"] = Engine.READ_TOKEN
+
+
+@given(parsers.re(r'the reviewer "(?P<subject>[^"]+)" \("(?P<email>[^"]+)"\) (?P<state>approved|declined) gate "(?P<gate>[^"]+)"'))
+def reviewer_decided(engine, subject, email, state, gate):
+    engine.decided[gate] = {"state": state, "decided_by": {"subject": subject, "email": email,
+                                                           "group": "docs-reviewers"}}
+
+
+@given(parsers.parse('the engine shows gate "{gate}" with another plan text'))
+def tampered(engine, gate):
+    engine.tampered.add(gate)
+
+
+@given("the repository's pubdoc.yml names no drafts tenant")
+def no_drafts(repo):
+    text = (repo / "pubdoc.yml").read_text().replace(", drafts: documents-drafts", "")
+    (repo / "pubdoc.yml").write_text(text)
+
+
+@then("the version's renders are the drafts its candidate made")
+def renders_are_drafts(repo, engine):
+    plan = json.loads(engine.gates[0]["plan"])
+    index = yaml.safe_load((repo / "job-applications/globex/versions/versions.yml").read_text())
+    signed = {layout: r["sha256"] for layout, r in index["versions"][0]["renders"].items()}
+    assert signed == {r["layout"]: r["sha256"] for r in plan["renders"]}, (signed, plan["renders"])
+
+
+@then("the drafts are deleted")
+def drafts_deleted(storage, engine):
+    plan = json.loads(engine.gates[0]["plan"])
+    names = {r["name"] for r in plan["renders"]} | {plan["findings"]["url"].rsplit("/", 1)[1]}
+    assert set(storage.deleted) == names, (storage.deleted, names)
+
+
+@then("no draft is deleted")
+def none_deleted(storage):
+    assert storage.deleted == [], storage.deleted
 
 
 @pytest.fixture

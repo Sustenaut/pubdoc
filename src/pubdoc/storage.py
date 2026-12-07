@@ -143,16 +143,24 @@ def within(url: str, base: str) -> bool:
     return path.startswith(prefix.rstrip("/") + "/")
 
 
-def download(url: str, expected: str, base: str) -> bytes:
+def download(url: str, expected: str, base: str, auth: str | None = None) -> bytes:
     """The file at `url`, refused unless it is under `base`, the tenant the
     project names (so the token goes nowhere else), and unless its SHA-256
-    is `expected`."""
+    is `expected`. `auth` is the token, else token()'s."""
     if not within(url, base):
         raise StorageError(f"{url} is not in the project's storage tenant, {base}: not fetched")
-    data = _request(urllib.request.Request(url), token())
+    data = _request(urllib.request.Request(url), auth or token())
     if sha256(data) != expected:
         raise StorageError(f"{url} is not the file recorded: its sha256 is {sha256(data)}, not {expected}")
     return data
+
+
+def delete(url: str, base: str, auth: str) -> None:
+    """Remove the file at `url` (a draft, once its version is signed), refused unless it is
+    under `base`, so the token goes nowhere else."""
+    if not within(url, base):
+        raise StorageError(f"{url} is not in {base}: not deleted")
+    _request(urllib.request.Request(url, method="DELETE"), auth)
 
 
 def save(url: str, expected: str, base: str, target: Path) -> Path:

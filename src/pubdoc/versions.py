@@ -49,6 +49,10 @@ PUB_INSTALL = ("cargo install --locked --git https://github.com/Sustenaut/publet
 IDENTITY = ["doc", "variant", "version", "approved", "approved_by", "pubdoc", "commit", "rebuilt_from"]
 SOURCES = ["path", "sha256"]
 RENDERS = ["layout", "format", "sha256", "bytes", "url"]
+# A review step's claim: an automatic step's checkers as the candidate's plan says each ended,
+# a human step's decisions as the engine returned them, each with its SHA-256 (gates.py).
+REVIEW_CHECKS = ["checker", "version", "result"]
+REVIEW_DECISIONS = ["gate", "plan_sha256", "decision", "subject", "email", "group", "decided_at", "decision_sha256"]
 
 
 class VersionError(Exception):
@@ -243,11 +247,29 @@ def columns(names: list[str]) -> list[dict]:
     return [{"name": n} for n in names]
 
 
+def review_claims(scope: str, who: str, steps: list[tuple[str, dict]], evidence: list[dict]) -> dict[str, dict]:
+    """One claim for each review step's checks and one for its decisions, as it has them."""
+    out: dict[str, dict] = {}
+    for step, rows in steps:
+        for kind, names, said in (("automatic", REVIEW_CHECKS, f"the checks of its review step {step} ended so"),
+                                  ("human", REVIEW_DECISIONS, (f"its review step {step} was decided so on the "
+                                                               "convergence engine's approvals page"))):
+            if rows[kind]:
+                both = rows["automatic"] and rows["human"]
+                name = f"review-{step}" + (("-checks" if kind == "automatic" else "-decisions") if both else "")
+                out[name] = {"class": "archival", "scope": scope, "depends": ["#identity"],
+                             "content": f"Before {who} was approved, {said}.",
+                             "data": {"columns": columns(names), "rows": rows[kind]}, "sources": evidence}
+    return out
+
+
 def publet_source(doc: Doc, variant: str, number: int, approval: Approval, the_tag: str,
-                  sources: list[list[str]], renders: list[list]) -> dict:
+                  sources: list[list[str]], renders: list[list],
+                  review: list[tuple[str, dict]] | None = None) -> dict:
     who = f"{doc.label} ({variant})"
     scope = f"version {number} of the doc {doc.label}, variant {variant}"
     evidence = [{"ref": doc.project.name, "revision": approval.commit}]
+    reviewed = review_claims(scope, f"version {number} of {who}", review or [], evidence)
     rebuilt = (f", rebuilt from the sources of commit {approval.rebuilt_from}"
                if approval.rebuilt_from else "")
     return {
@@ -279,14 +301,16 @@ def publet_source(doc: Doc, variant: str, number: int, approval: Approval, the_t
                 "data": {"columns": columns(RENDERS), "rows": renders},
                 "sources": evidence,
             },
+            **reviewed,
         },
         "sections": [{"heading": h, "items": [{"ref": f"#{c}"}]}
-                     for h, c in (("Identity", "identity"), ("Sources", "sources"), ("Renders", "renders"))],
+                     for h, c in (("Identity", "identity"), ("Sources", "sources"), ("Renders", "renders"),
+                                  *((f"Review: {c.removeprefix('review-')}", c) for c in reviewed))],
     }
 
 
 def publish(doc: Doc, variant: str, approval: Approval, renders: list[Render],
-            files: dict[Path, bytes]) -> dict:
+            files: dict[Path, bytes], review: list[tuple[str, dict]] | None = None) -> dict:
     """Upload `renders` (built), sign the version publet, and record it in
     versions.yml. Returns the new index entry."""
     conf = settings.of(doc.project)
@@ -316,7 +340,7 @@ def publish(doc: Doc, variant: str, approval: Approval, renders: list[Render],
         the_tag = json.loads(source_file.read_text(encoding="utf-8"))["tag"]
     else:
         the_tag = tag(the_slug, approval.date, taken_tags(corpus))
-    source = publet_source(doc, variant, number, approval, the_tag, source_rows(doc, files), rows)
+    source = publet_source(doc, variant, number, approval, the_tag, source_rows(doc, files), rows, review)
     source_file.parent.mkdir(parents=True, exist_ok=True)
     source_file.write_text(json.dumps(source, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
     run_pub(corpus, "build")

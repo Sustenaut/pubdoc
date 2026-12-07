@@ -13,6 +13,7 @@ ignores itself.
 from __future__ import annotations
 
 import argparse
+import dataclasses
 import datetime
 import json
 import os
@@ -586,7 +587,7 @@ def cmd_candidate(args: argparse.Namespace) -> int:
                                          auth=drafts_token)
                     renders.append({"layout": r.layout, "name": name, "sha256": storage.sha256(data), "url": url})
                 plan = {"schema": candidate.SCHEMA, "project": doc.project.name, "doc": doc.label, "variant": v,
-                        "commit": commit, "renders": renders,
+                        "commit": commit, "date": date, "renders": renders,
                         "checks": [{"checker": r.checker, "version": r.version, "status": r.status} for r in results],
                         "findings": {"sha256": storage.sha256(findings), "url": findings_url}}
                 text = candidate.plan_text(plan)
@@ -675,6 +676,73 @@ def approver(doc: Doc) -> str:
     return who
 
 
+def person_token(service: str, override: str) -> str:
+    """$`override`, else the approver's own token for `service` ("storage" or "engine") from
+    integrations' sign-in at this machine, signing them in when needed."""
+    if os.environ.get(override):
+        return os.environ[override]
+    from integrations.calls import Caller
+    from integrations.storage_token import ENGINE, STORAGE, access_token
+    try:
+        return access_token(Caller("pubdoc", "approve"), ENGINE if service == "engine" else STORAGE).access_token
+    except Exception as e:  # noqa: BLE001 - not signed in, the sign-in refused, or an unsafe session file
+        die(f"no token for {service}: {e}")
+
+
+def signed_off_plans(doc: Doc, conf: settings.Settings, variants: list[str],
+                     given: list[str]) -> dict[str, tuple[dict, list, str]]:
+    """Each variant's candidate plan, the gates whose decisions approve it, and the drafts'
+    token; {} for a doc approved as before (no human step, or a repository that makes no
+    candidates: no storage.drafts). Dies unless the gates given approve each variant."""
+    from . import candidate, gates
+    needed = candidate.reviewers_needed(doc.review())
+    if not needed or not conf.drafts:
+        if given:
+            die(f"--gate is for a doc whose candidates have reviewers: {doc.label} "
+                + ("has no human review step" if not needed else "is in a repository that names no storage.drafts"))
+        return {}
+    if not given:
+        die(f"{doc.label} is approved on its reviewers' sign-off: give the gates its candidate opened, each with "
+            f"--gate ID (the candidate run names them, as does {conf.engine_url}/approvals)")
+    token = person_token("engine", "PUBDOC_ENGINE_READ_TOKEN")
+    try:
+        read = gates.checked([gates.read(conf.engine_url, g, token) for g in dict.fromkeys(given)],
+                             doc.label, conf.engine_group)
+        found = {v: gates.approved(read, v, needed) for v in variants}
+    except gates.GateError as e:
+        die(str(e))
+    for v, (plan, _) in found.items():
+        if doc in changed([doc], str(plan.get("commit", ""))):
+            die(f"{doc.label} ({v}) has changed since the commit its candidate was made from, "
+                f"{str(plan.get('commit', ''))[:12]}: its reviewers did not see this; make a new candidate")
+    drafts_token = person_token("storage", "PUBDOC_DRAFTS_READ_TOKEN")
+    return {v: (plan, decided, drafts_token) for v, (plan, decided) in found.items()}
+
+
+def reviewed_drafts(doc: Doc, conf: settings.Settings, typst: str, variant: str, plan: dict,
+                    approval: versions.Approval, token: str) -> None:
+    """Put the drafts the reviewers saw where approve signs from, each checked against the
+    plan's SHA-256; a rebuild here only cross-checks them, and only warns."""
+    base = f"{conf.storage_url}/{conf.drafts}/"
+    by_layout = {r["layout"]: r for r in plan.get("renders", [])}
+    rebuilt = build(doc, typst, variant, timestamp=approval.timestamp, date=approval.date, log=[])
+    if rebuilt:
+        print(f"warning: {doc.label} ({variant}) did not rebuild here ({rebuilt}): signing the reviewed drafts")
+    for r in doc.renders(variant):
+        draft = by_layout.get(r.layout)
+        if draft is None:
+            die(f"the candidate of {doc.label} ({variant}) has no {r.layout} render: make a new candidate")
+        try:
+            data = storage.download(draft["url"], draft["sha256"], base, token)
+        except storage.StorageError as e:
+            die(f"the reviewed draft of {r.layout} could not be fetched: {e}")
+        if not rebuilt and r.output.is_file() and storage.sha256(r.output.read_bytes()) != draft["sha256"]:
+            print(f"warning: {r.layout} rebuilt here differs from the reviewed draft: signing the draft "
+                  f"(PDFs are not byte-reproducible across machines)")
+        r.output.parent.mkdir(parents=True, exist_ok=True)
+        r.output.write_bytes(data)
+
+
 def cmd_approve(args: argparse.Namespace) -> int:
     """Build, upload, sign and record a version of each variant asked for."""
     doc = one_doc(args.name)
@@ -700,14 +768,28 @@ def cmd_approve(args: argparse.Namespace) -> int:
     approval = versions.Approval(approver=approver(doc), date=date, commit=git(root, "rev-parse", "HEAD"),
                                  rebuilt_from=args.rebuilt_from or "", pubdoc=version(),
                                  signed=versions.now())
+    from . import gates
+    signed_off = signed_off_plans(doc, conf, variants, args.gate)
     typst = resolve_typst()
     shown = None
+    drafts: list[str] = []
     for v in variants:
         renders = doc.renders(v)
-        if failure := build(doc, typst, v, timestamp=approval.timestamp, date=approval.date):
-            die(failure)
+        review = None
+        if signed_off:
+            plan, decided, token = signed_off[v]
+            approval_v = dataclasses.replace(approval, date=args.date or plan.get("date") or approval.date)
+            reviewed_drafts(doc, conf, typst, v, plan, approval_v, token)
+            review = gates.claims(doc.review(), plan, decided)
+            drafts += [r["url"] for r in plan["renders"]] + [plan["findings"]["url"]]
+            print(f"{doc.label} ({v}): signed off by {len(decided)} reviewer(s) on candidate "
+                  f"{decided[0].plan_sha256[:12]}: {', '.join(g.decided_by.get('subject', '?') for g in decided)}")
+        else:
+            approval_v = approval
+            if failure := build(doc, typst, v, timestamp=approval.timestamp, date=approval.date):
+                die(failure)
         try:
-            entry = versions.publish(doc, v, approval, renders, doc_files(doc))
+            entry = versions.publish(doc, v, approval_v, renders, doc_files(doc), review)
         except (versions.VersionError, storage.StorageError) as e:
             die(str(e))
         print(f"approved version {entry['version']} of {doc.label} ({v}): {entry['publet']}")
@@ -715,6 +797,13 @@ def cmd_approve(args: argparse.Namespace) -> int:
             print(f"  {layout}: {render['url']}")
             if layout == args.show or (shown is None and not args.show):
                 shown = render["url"]
+    if drafts and not args.keep_drafts:
+        token = signed_off[variants[0]][2]
+        for url in dict.fromkeys(drafts):
+            try:
+                storage.delete(url, f"{conf.storage_url}/{conf.drafts}/", token)
+            except storage.StorageError as e:
+                print(f"warning: the draft {url} was not deleted ({e}); the drafts tenant's expiry removes it")
     print(f"commit {projects.shown(versions.index_path(doc))} and {projects.shown(conf.corpus)}")
     # review-builder's Accept button links to the last line printed.
     if shown:
@@ -1003,7 +1092,11 @@ def parser() -> argparse.ArgumentParser:
         ("--date", {"help": "the approval date, YYYY-MM-DD (default: today)"}),
         ("--rebuilt-from", {"metavar": "COMMIT", "help": "the commit whose sources an earlier approved "
                             "version was built from, for one rebuilt to replace it"}),
-        ("--allow-dirty", {"action": "store_true", "help": "approve with uncommitted changes"}))
+        ("--allow-dirty", {"action": "store_true", "help": "approve with uncommitted changes"}),
+        ("--gate", {"action": "append", "default": [], "metavar": "ID",
+                    "help": "a gate the doc's candidate opened (again for each): its reviewers' decisions, read "
+                            "with your own engine token, approve the drafts that are signed"}),
+        ("--keep-drafts", {"action": "store_true", "help": "leave the signed drafts in the drafts tenant"}))
     add("versions", cmd_versions, "a doc's versions, newest first", doc)
     add("fetch", cmd_fetch, "download a version's renders, checked against its publet", doc,
         ("version", {"nargs": "?", "type": int, "help": "a version number (default: the latest)"}),

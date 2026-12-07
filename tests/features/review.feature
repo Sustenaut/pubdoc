@@ -203,7 +203,8 @@ Feature: pubdoc review runs a doc's automatic review steps
     Given in "job-applications/project.yml" "automatic: [build]" becomes "automatic: [build, links]"
     When I run pubdoc "review" "--automatic" "--only" "links" "--egress" "" "job-applications/acme"
     Then it succeeds
-    And it prints "links (pubint 0.23.5): unchecked"
+    And it prints "links (pubint "
+    And it prints "): unchecked"
     And it prints "note: no egress attached"
     And it prints "reviewed 1 doc(s): 1 unchecked"
 

@@ -1,0 +1,4 @@
+{
+  "category": "added",
+  "change": "pubdoc approve --gate ID: a doc with a human review step, where the repository makes candidates, is approved only on its reviewers' sign-off: the gates read with your engine token (pubint 0.23.7's integrations engine-token), N distinct reviewers on one candidate, the reviewed drafts signed, each decision in a review claim, and the drafts deleted after (--keep-drafts); candidate's plan gains its date"
+}

@@ -310,6 +310,31 @@ them.
 
 ## Versions
 
+Where the repository makes candidates (its pubdoc.yml names `storage.drafts`), a doc
+with a human review step is approved only on its reviewers' sign-off:
+`pubdoc approve <project>/<doc> --gate ID [--gate ID ...]`, each a gate its candidate
+opened (the candidate run names them, as does the engine's approvals page). approve
+reads each gate with your own engine token (`integrations engine-token`'s, from the
+sign-in's client `convergence-cli`, signing you in when needed), and refuses unless:
+
+- every gate is of the configured group, its plan is the one its SHA-256 names, and
+  is a candidate of this doc, and none was declined;
+- the gates given for each variant are of one candidate, and as many distinct
+  reviewers (by realm subject id; any member may decide any gate) approved it as the
+  doc's human steps need;
+- the doc has not changed since the commit its candidate was made from.
+
+It then fetches the drafts the reviewers saw (with your storage token), each checked
+against the plan's SHA-256, and signs those bytes; a rebuild here only cross-checks
+them, and says so when it differs. The version publet gains a `review-<step>` claim
+for each review step: the checkers as the candidate's plan says each ended, and each
+decision as the engine returned it (gate, plan SHA-256, decision, subject, email,
+group, decided at) with its SHA-256. The email is kept in the signed claim alone: what
+approve prints names reviewers by subject. After signing it deletes the drafts
+(`--keep-drafts` leaves them); a delete that fails is a warning, as the tenant's expiry
+removes them. A doc with no human step, or a repository that names no drafts tenant,
+is approved as before, and `--gate` is refused there.
+
 A version of a doc is a signed publet, one lineage per doc and variant
 (slug `doc.<project>.<doc>.<variant>`), so each approval supersedes the one
 before. Its renders are in storage, by their SHA-256; git holds the signed
