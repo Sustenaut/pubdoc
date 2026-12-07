@@ -4,7 +4,8 @@
     {
       "plugin": "github.actions-oidc",
       "paths": [
-        ".github/workflows/wheel.yml"
+        ".github/workflows/wheel.yml",
+        "src/pubdoc/candidate.py"
       ],
       "mode": "required"
     },

@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://github.com/Sustenaut/pubdoc/blob/main/src/pubdoc/schema/pubdoc.schema.json",
   "title": "pubdoc pubdoc.yml",
-  "description": "Defaults for every project in a repository, at its root: the storage tenant approved renders go to, and the corpus (path relative to the root) that signs version publets. A project's own project.yml overrides each.",
+  "description": "Defaults for every project in a repository, at its root: the storage tenant approved renders go to, and the corpus (path relative to the root) that signs version publets. A project's own project.yml overrides each. The engine block says where pubdoc candidate asks for sign-off.",
   "type": "object",
   "additionalProperties": false,
   "properties": {
@@ -11,6 +11,16 @@
     },
     "corpus": {
       "$ref": "project.schema.json#/$defs/corpus"
+    },
+    "engine": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "The convergence engine whose approvals page reviewers sign off on: pubdoc candidate opens a gate there for each reviewer a doc's human steps need.",
+      "properties": {
+        "url": {"type": "string", "pattern": "^https?://[^/]+$", "description": "The engine's address; https://convergence.sustenaut.eu by default."},
+        "group": {"type": "string", "pattern": "^[a-z0-9][a-z0-9-]*$", "description": "The team-realm group whose members alone see and decide a gate; docs-reviewers by default."},
+        "hours": {"type": "integer", "minimum": 1, "maximum": 168, "description": "How long a gate waits for a decision; 168 (7 days) by default, inside the drafts tenant's 8-day expiry."}
+      }
     }
   }
 }

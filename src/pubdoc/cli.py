@@ -489,6 +489,111 @@ def cmd_review(args: argparse.Namespace) -> int:
     return 1 if outcome["failed"] or outcome["not checked"] else 0
 
 
+def changed(docs: list[Doc], since: str) -> list[Doc]:
+    """The docs a change since commit `since` touches: a file of the doc, of a
+    shared part it starts from, or its project.yml."""
+    if not docs:
+        return []
+    root = projects.repo_root(docs[0].project.path).resolve()
+    paths = [(root / line).resolve() for line in git(root, "diff", "--name-only", since, "HEAD").splitlines() if line]
+
+    def touches(doc: Doc) -> bool:
+        places = [doc.path.resolve()] + [d.resolve() for part in doc.project.config["parts"]
+                                         if (d := doc.project.shared_dir(part))]
+        return any(p == doc.project.file.resolve() or any(p.is_relative_to(place) for place in places)
+                   for p in paths)
+    return [d for d in docs if touches(d)]
+
+
+def cmd_candidate(args: argparse.Namespace) -> int:
+    """Each changed doc's drafts in the drafts tenant, and its gates on the engine."""
+    from . import candidate
+    docs: list[Doc] = []
+    if args.names:
+        for name in args.names:
+            docs.extend(d for d in target(name)[1] if d not in docs)
+    else:
+        for file in projects.find(projects.repo_root(Path.cwd())):
+            docs.extend(project_or_die(file).docs)
+    if args.since:
+        docs = changed(docs, args.since)
+    if not docs:
+        print("no docs changed: no candidates")
+        return 0
+    typst = resolve_typst()
+    context = review_context(typst)
+    tokens: dict[str, str] = {}
+
+    def token(audience: str, override: str) -> str:
+        if audience not in tokens:
+            tokens[audience] = candidate.oidc_token(audience, override)
+        return tokens[audience]
+
+    date = datetime.date.today().isoformat()
+    stamp = versions.Approval("", date, "", "", "").timestamp
+    at = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    made: list[dict] = []
+    failed = 0
+    for doc in docs:
+        if doc.config.get("frozen"):
+            print(f"{doc.label}: frozen as sent, no candidate")
+            continue
+        conf = settings.of(doc.project)
+        if not conf.drafts:
+            die(f"{projects.shown(doc.project.file)} names no drafts tenant: give storage.drafts there or in "
+                f"{settings.ROOT_FILE}, such as documents-drafts")
+        commit = git(conf.root, "rev-parse", "HEAD")
+        slug = doc.label.replace("/", "-")
+        results = [review.run(doc, checker, context) for checker in review.automatic(doc)]
+        print(doc.label)
+        for result in results:
+            for line in result.lines():
+                print(f"  {line}")
+        records = [review.record(doc, r, at, version()) for r in results]
+        try:
+            drafts_token = token(candidate.STORAGE_AUDIENCE, "PUBDOC_DRAFTS_TOKEN")
+            findings = candidate.findings_file(doc.project.name, doc.label, commit, records)
+            findings_url = storage.upload(conf.storage_url, conf.drafts, f"{slug}-findings-{commit[:12]}.json",
+                                          findings, f"{doc.label} at {commit[:12]}: findings", kept=False,
+                                          auth=drafts_token)
+            engine = candidate.Engine(conf.engine_url, conf.engine_group, conf.engine_hours)
+            needed = candidate.reviewers_needed(doc.review())
+            for v in doc.variants():
+                if failure := build(doc, typst, v, timestamp=stamp, date=date):
+                    print(f"  {v}: not a candidate: {failure}")
+                    failed += 1
+                    continue
+                renders = []
+                for r in doc.renders(v):
+                    data = r.output.read_bytes()
+                    name = f"{slug}-{v}-{r.layout}.{r.extension}"
+                    url = storage.upload(conf.storage_url, conf.drafts, name, data,
+                                         f"{doc.label} ({v}, {r.layout}) at {commit[:12]}: draft", kept=False,
+                                         auth=drafts_token)
+                    renders.append({"layout": r.layout, "name": name, "sha256": storage.sha256(data), "url": url})
+                plan = {"schema": candidate.SCHEMA, "project": doc.project.name, "doc": doc.label, "variant": v,
+                        "commit": commit, "renders": renders,
+                        "checks": [{"checker": r.checker, "version": r.version, "status": r.status} for r in results],
+                        "findings": {"sha256": storage.sha256(findings), "url": findings_url}}
+                text = candidate.plan_text(plan)
+                gates = []
+                if needed:
+                    engine.token = token(candidate.ENGINE_AUDIENCE, "PUBDOC_ENGINE_TOKEN")
+                    gates = [str(engine.gate(text).get("id", "")) for _ in range(needed)]
+                sha = candidate.plan_sha256(text)
+                print(f"  {v}: candidate {sha}, " + (f"{len(gates)} gate(s) for {conf.engine_group}: "
+                                                    f"{', '.join(gates)}" if gates else "no human step, no gate"))
+                for render in renders:
+                    print(f"    {render['layout']}: {render['url']}")
+                made.append({"doc": doc.label, "variant": v, "plan_sha256": sha, "plan": plan, "gates": gates})
+        except (candidate.CandidateError, storage.StorageError) as e:
+            die(f"{doc.label}: {e}")
+    if args.json:
+        Path(args.json).write_text(json.dumps(made, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    print(f"{len(made)} candidate(s)" + (f", {failed} variant(s) not built" if failed else ""))
+    return 1 if failed else 0
+
+
 def cmd_open(args: argparse.Namespace) -> int:
     doc = one_doc(args.name)
     resolve_typst()
@@ -856,6 +961,11 @@ def parser() -> argparse.ArgumentParser:
         ("--layout", {"help": "only this layout"}),
         ("--date", {"help": "the doc's date, YYYY-MM-DD, as approve gives it: printed by the template "
                     "unless a part sets its own, and the PDFs' creation time"}))
+    add("candidate", cmd_candidate, "on main, after a merge: each changed doc's checks, its drafts in the drafts "
+        "tenant for its reviewers, and a gate on the engine's approvals page per reviewer its human steps need",
+        ("names", {"nargs": "*", "metavar": "doc", "help": "docs or projects (default: every doc here)"}),
+        ("--since", {"metavar": "COMMIT", "help": "only the docs a change since COMMIT touches"}),
+        ("--json", {"metavar": "FILE", "help": "also write the candidates, their plans and gate ids, to FILE"}))
     add("review", cmd_review, "run each doc's review steps: with --automatic, every checker its project.yml "
         "names, each reporting its version and passed, failed or skipped; exits non-zero unless every doc passed",
         ("names", {"nargs": "*", "metavar": "doc", "help": "docs or projects (default: every doc here)"}),

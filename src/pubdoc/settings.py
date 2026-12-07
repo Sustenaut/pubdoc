@@ -27,6 +27,11 @@ from . import projects
 
 ROOT_FILE = "pubdoc.yml"
 STORAGE_URL = "https://storage.sustenaut.eu"
+ENGINE_URL = "https://convergence.sustenaut.eu"
+# The team-realm group whose members see and decide a doc's gates, and how long
+# one waits: a week, inside the drafts tenant's eight days.
+ENGINE_GROUP = "docs-reviewers"
+ENGINE_HOURS = 168
 
 
 @dataclass(frozen=True)
@@ -36,6 +41,11 @@ class Settings:
     storage_url: str
     corpus: Path
     key: str | None
+    # Where pubdoc candidate writes drafts, and the engine it opens gates on.
+    drafts: str | None = None
+    engine_url: str = ENGINE_URL
+    engine_group: str = ENGINE_GROUP
+    engine_hours: int = ENGINE_HOURS
 
 
 def root_config(root: Path, problems: list[projects.Problem]) -> dict:
@@ -63,4 +73,8 @@ def of(project: projects.Project) -> Settings:
     return Settings(root=root, tenant=storage.get("tenant"),
                     storage_url=storage.get("url", STORAGE_URL).rstrip("/"),
                     corpus=corpus.resolve(),
-                    key=corpus_own.get("key", corpus_base.get("key")))
+                    key=corpus_own.get("key", corpus_base.get("key")),
+                    drafts=storage.get("drafts"),
+                    engine_url=base.get("engine", {}).get("url", ENGINE_URL).rstrip("/"),
+                    engine_group=base.get("engine", {}).get("group", ENGINE_GROUP),
+                    engine_hours=base.get("engine", {}).get("hours", ENGINE_HOURS))

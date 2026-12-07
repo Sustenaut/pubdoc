@@ -214,6 +214,7 @@ Run from anywhere in the repository; paths are relative to where you are:
 ./pubdoc new-project <path> [--purpose "..."]           # a project.yml and a first doc
 ./pubdoc linkedin <file.md>                             # a CV as plain text for LinkedIn
 ./pubdoc review --automatic [doc...]                    # run the docs' automatic review steps
+./pubdoc candidate [doc...] [--since COMMIT]            # on main: drafts and gates for reviewers
 ```
 
 `review --automatic` runs every checker a doc's review steps name (in
@@ -269,6 +270,34 @@ any did.
 the doc has only one. It writes review-builder's configuration into
 `<doc>/build/review-builder.yaml` and runs it there; its Accept button runs
 `approve` for that variant.
+
+## Candidates
+
+`pubdoc candidate` is what the docs workflow runs on main after a merge (or
+by hand there, for a named doc), never on a pull request. For each doc a
+change since `--since COMMIT` touches (its own files, a shared part it starts
+from, or its project.yml), or each doc named, and that is not frozen, it:
+
+- runs the doc's automatic checkers, as `review --automatic` does;
+- builds each variant, its PDFs stamped with the day's date;
+- writes each render, and the checkers' findings beside them, to the
+  project's drafts tenant (`storage.drafts` in project.yml or pubdoc.yml,
+  such as `documents-drafts`), never kept, so the tenant's expiry removes
+  them;
+- opens a gate on the convergence engine's approvals page for each reviewer
+  the doc's human steps need, for each variant, for the team-realm group
+  `docs-reviewers`, waiting 168 hours (pubdoc.yml's `engine` block changes
+  the url, group and hours).
+
+A gate's plan is JSON naming only identities and SHA-256s (`pubdoc-candidate/1`:
+project, doc, variant, commit, each render's layout, name, sha256 and address,
+each checker's status, and the findings' sha256 and address), so the bytes a
+reviewer opens are the bytes named, and the plan's SHA-256 is the candidate's
+id. `--json FILE` writes the candidates, their plans and gate ids. Both writes
+go with the job's own GitHub OIDC token (the job needs `id-token: write`): one
+for storage, which takes drafts from the docs workflow on main alone, and one
+for the engine. `$PUBDOC_DRAFTS_TOKEN` and `$PUBDOC_ENGINE_TOKEN` stand in for
+them.
 
 ## Versions
 

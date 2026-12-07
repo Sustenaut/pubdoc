@@ -89,7 +89,8 @@
       "description": "Where approved renders are stored. The repository's pubdoc.yml gives the default.",
       "properties": {
         "tenant": {"$ref": "#/$defs/name", "description": "The storage tenant approved renders go to."},
-        "url": {"type": "string", "pattern": "^https?://[^/]+$", "description": "Storage's address; https://storage.sustenaut.eu by default."}
+        "url": {"type": "string", "pattern": "^https?://[^/]+$", "description": "Storage's address; https://storage.sustenaut.eu by default."},
+        "drafts": {"$ref": "#/$defs/name", "description": "The storage tenant pubdoc candidate writes drafts to, for reviewers to read before a version is signed, such as documents-drafts."}
       }
     },
     "corpus": {
