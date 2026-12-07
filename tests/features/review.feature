@@ -88,6 +88,27 @@ Feature: pubdoc review runs a doc's automatic review steps
     And the checker noted "job-applications/acme/letter.md:2: http://plain.example: not https, not tried"
     And the checker asked for "https://acme.example/jobs/42" and "https://gone.example/p", each once
 
+  Scenario: links that can't try its https links is unchecked, and still reads its {pub} roles
+    Given the file "job-applications/acme/letter.md" reads "# Motivation\nSee https://acme.example/jobs/42 and {pub}`rust`."
+    When the links checker reads "job-applications/acme" unchecked, because "exit unavailable: offline"
+    Then the checker's result is "failed"
+    And the checker found "job-applications/acme/letter.md:2: {pub}`rust` names no publet in publets-local.json"
+    And the checker noted "exit unavailable: offline"
+    And the checker asked for nothing
+
+  Scenario: links with nothing else to say is unchecked when it can't try its https links
+    Given the file "job-applications/acme/letter.md" reads "# Motivation\nSee https://acme.example/jobs/42."
+    When the links checker reads "job-applications/acme" unchecked, because "no egress attached"
+    Then the checker's result is "unchecked"
+    And the checker noted "no egress attached"
+    And the checker asked for nothing
+
+  Scenario: links through an egress says where its requests left from
+    Given the file "job-applications/acme/letter.md" reads "# Motivation\nSee https://acme.example/jobs/42."
+    When the links checker reads "job-applications/acme" through the egress of "home-node"
+    Then the checker's result is "passed"
+    And the checker noted "tried through the egress of home-node"
+
   Scenario: links passes when every link answers and every {pub} role names a publet
     When the links checker reads "job-applications/acme" with every link answering
     Then the checker's result is "passed"
@@ -177,6 +198,30 @@ Feature: pubdoc review runs a doc's automatic review steps
     Then it succeeds
     And it prints "spelling (codespell 2.4.3): passed (advisory)"
     And "facts.jsonl" holds one advisory fact for "job-applications/acme" "spelling" "failed" finding "job-applications/acme/letter.md:3: recieve ==> receive"
+
+  Scenario: --egress with no node attached leaves links unchecked, which blocks nothing
+    Given in "job-applications/project.yml" "automatic: [build]" becomes "automatic: [build, links]"
+    When I run pubdoc "review" "--automatic" "--only" "links" "--egress" "" "job-applications/acme"
+    Then it succeeds
+    And it prints "links (pubint 0.23.5): unchecked"
+    And it prints "note: no egress attached"
+    And it prints "reviewed 1 doc(s): 1 unchecked"
+
+  Scenario: --egress through a node that can't be used now says why
+    Given in "job-applications/project.yml" "automatic: [build]" becomes "automatic: [build, links]"
+    And tailscale says "home-node" is online "false" and the exit in use
+    When I run pubdoc "review" "--automatic" "--only" "links" "--egress" "home-node" "job-applications/acme"
+    Then it succeeds
+    And it prints "note: exit unavailable: offline"
+    And it prints "reviewed 1 doc(s): 1 unchecked"
+
+  Scenario: --egress through the node in use tries links from there
+    Given in "job-applications/project.yml" "automatic: [build]" becomes "automatic: [build, links]"
+    And tailscale says "home-node" is online "true" and the exit in use
+    When I run pubdoc "review" "--automatic" "--only" "links" "--egress" "home-node" "job-applications/acme"
+    Then it succeeds
+    And it prints "note: tried through the egress of home-node"
+    And it prints "reviewed 1 doc(s): 1 passed"
 
   Scenario: --only or --advisory naming no checker is refused
     When I run pubdoc "review" "--automatic" "--only" "links-check"

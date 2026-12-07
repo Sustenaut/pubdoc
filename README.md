@@ -245,6 +245,15 @@ for a history kept elsewhere, such as observability's. A fact is the checker's
 own verdict: an advisory checker that found something is `failed` there, with
 its findings, and `advisory` true.
 
+`--egress NODE` sends links' requests out through NODE, the home node the
+project has attached, through integrations' `net.exit`, so a host that refuses a
+datacenter's address is asked from that node's. A nightly passes the node its
+project names, or an empty NODE when none is attached. When links can't go
+through it, links is `unchecked`, which blocks nothing: its notes say `no
+egress attached`, or `exit unavailable:` and the reason (the node is offline,
+or isn't the exit in use). Its {pub} roles are still read. Which node is the
+project's own configuration, not pubdoc's: pubdoc never talks to Tailscale.
+
 `check` validates each `project.yml` and `doc.yml` against the schema,
 then every name they refer to: a layout's part, template, exporter and
 format, each publication's layouts, variants and place, each review step's

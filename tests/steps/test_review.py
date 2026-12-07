@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import os
 import sys
 from pathlib import Path
@@ -46,6 +47,37 @@ def links_answering(repo, monkeypatch, name):
     links = FakeLinks()
     context = review.Context(build=None, tool_versions=None, links=links, links_version="pubint test")
     return {"result": review.run(_doc(repo, name), "links", context), "links": links}
+
+
+@when(parsers.parse('the links checker reads "{name}" unchecked, because "{why}"'), target_fixture="checked")
+def links_unchecked(repo, monkeypatch, name, why):
+    monkeypatch.chdir(repo)
+    links = FakeLinks()
+    context = review.Context(build=None, tool_versions=None, links=links, links_version="pubint test", unchecked=why)
+    return {"result": review.run(_doc(repo, name), "links", context), "links": links}
+
+
+@when(parsers.parse('the links checker reads "{name}" through the egress of "{node}"'), target_fixture="checked")
+def links_through(repo, monkeypatch, name, node):
+    monkeypatch.chdir(repo)
+    links = FakeLinks()
+    context = review.Context(build=None, tool_versions=None, links=links, links_version="pubint test", via=node)
+    return {"result": review.run(_doc(repo, name), "links", context), "links": links}
+
+
+@given(parsers.parse('tailscale says "{node}" is online "{online}" and the exit in use'))
+def tailscale_says(fakes, node, online):
+    status = {"BackendState": "Running", "Peer": {"nodekey:1": {
+        "HostName": node, "DNSName": f"{node}.tail1234.ts.net.", "Online": online == "true",
+        "ExitNodeOption": True, "ExitNode": True}}}
+    script = fakes / "tailscale"
+    script.write_text(f"#!/bin/sh\ncat <<'EOF'\n{json.dumps(status)}\nEOF\n")
+    script.chmod(0o755)
+
+
+@then("the checker asked for nothing")
+def asked_nothing(checked):
+    assert not checked["links"].resolved, checked["links"].resolved
 
 
 @then(parsers.parse('the checker\'s result is "{status}"'))

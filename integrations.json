@@ -45,6 +45,13 @@
         "src/pubdoc/cli.py"
       ],
       "mode": "required"
+    },
+    {
+      "plugin": "net.exit",
+      "paths": [
+        "src/pubdoc/cli.py"
+      ],
+      "mode": "advisory"
     }
   ],
   "own_hosts": [
