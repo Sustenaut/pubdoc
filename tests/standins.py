@@ -161,6 +161,7 @@ class Storage:
 
     def __init__(self):
         self.files: dict[str, bytes] = {}
+        self.kept: list[bool] = []
         self.requests = 0
         storage = self
 
@@ -198,6 +199,7 @@ class Storage:
                 data, name = fields["file"], fields["name"].decode()
                 ident = hashlib.sha256(data).hexdigest()
                 storage.files[ident] = data
+                storage.kept.append(fields.get("kept") == b"true")
                 self.answer(200, {"id": ident, "name": name, "url": f"/{tenant}/f/{ident}/{name}",
                                   "type": "application/pdf", "size": len(data), "label": "",
                                   "subject": "", "kept": fields.get("kept") == b"true"})
@@ -221,3 +223,44 @@ class Storage:
 
 def cid_of(data: bytes) -> str:
     return "pub:sha2-256:" + base64.b32encode(hashlib.sha256(data).digest()).decode().lower().rstrip("=")
+
+
+class Engine:
+    """The convergence engine's POST /requests, in memory: each gate kept with
+    the bearer token it came with, answered 201 with an id."""
+
+    TOKEN = "engine-test-token"
+
+    def __init__(self):
+        self.gates: list[dict] = []
+        engine = self
+
+        class Handler(BaseHTTPRequestHandler):
+            def log_message(self, *args):
+                pass
+
+            def answer(self, status, body):
+                data = json.dumps(body).encode()
+                self.send_response(status)
+                self.send_header("Content-Length", str(len(data)))
+                self.end_headers()
+                self.wfile.write(data)
+
+            def do_POST(self):
+                body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+                if self.path != "/requests":
+                    self.answer(404, {"refused": "not-found"})
+                elif self.headers.get("Authorization") != f"Bearer {Engine.TOKEN}":
+                    self.answer(401, {"refused": "no-token"})
+                elif len(body.get("plan", "").encode()) > 8192:
+                    self.answer(413, {"refused": "plan-too-large"})
+                else:
+                    engine.gates.append(body)
+                    self.answer(201, {"id": f"gate-{len(engine.gates)}", "kind": "gate", "state": "awaiting"})
+
+        self.server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+        self.url = f"http://127.0.0.1:{self.server.server_address[1]}"
+        threading.Thread(target=self.server.serve_forever, daemon=True).start()
+
+    def close(self):
+        self.server.shutdown()

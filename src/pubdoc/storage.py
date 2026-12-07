@@ -75,19 +75,22 @@ def _request(request: urllib.request.Request, auth: str | None) -> bytes:
         raise StorageError(f"{request.get_method()} {request.full_url}: {e.reason}") from None
 
 
-def upload(base: str, tenant: str, name: str, data: bytes, label: str) -> str:
-    """Store `data` in `tenant`, kept for good, and return its address.
-    Refuses an answer naming any other content than `data`'s."""
+def upload(base: str, tenant: str, name: str, data: bytes, label: str, *, kept: bool = True,
+           auth: str | None = None) -> str:
+    """Store `data` in `tenant`, kept for good unless `kept` is False (a draft,
+    which the tenant's expiry removes), and return its address. `auth` is the
+    token, else token()'s. Refuses an answer naming any other content than
+    `data`'s."""
     boundary = uuid.uuid4().hex
     parts = []
-    for field, value in (("name", name), ("label", label[:200]), ("kept", "true")):
+    for field, value in (("name", name), ("label", label[:200]), ("kept", "true" if kept else "false")):
         parts.append(f'--{boundary}\r\nContent-Disposition: form-data; name="{field}"\r\n\r\n{value}\r\n'.encode())
     parts.append(f'--{boundary}\r\nContent-Disposition: form-data; name="file"; filename="{name}"\r\n'
                  "Content-Type: application/octet-stream\r\n\r\n".encode() + data + b"\r\n")
     parts.append(f"--{boundary}--\r\n".encode())
     request = urllib.request.Request(f"{base}/{tenant}/files", data=b"".join(parts), method="POST",
                                      headers={"Content-Type": f"multipart/form-data; boundary={boundary}"})
-    answer = json.loads(_request(request, token()))
+    answer = json.loads(_request(request, auth or token()))
     if answer.get("id") != sha256(data):
         raise StorageError(f"storage stored {name} as {answer.get('id')}, not as its sha256 {sha256(data)}")
     return f"{base}{answer['url']}"
