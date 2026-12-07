@@ -1,4 +1,0 @@
-{
-  "category": "added",
-  "change": "pubdoc review --egress NODE sends links' requests out through the node a project has attached (integrations' net.exit, pubint 0.23.5); with no node attached, or a node that can't be used, links is unchecked, which blocks nothing, and its notes say why"
-}
