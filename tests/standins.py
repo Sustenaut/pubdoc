@@ -162,6 +162,7 @@ class Storage:
     def __init__(self):
         self.files: dict[str, bytes] = {}
         self.kept: list[bool] = []
+        self.deleted: list[str] = []
         self.requests = 0
         storage = self
 
@@ -204,6 +205,17 @@ class Storage:
                                   "type": "application/pdf", "size": len(data), "label": "",
                                   "subject": "", "kept": fields.get("kept") == b"true"})
 
+            def do_DELETE(self):
+                if not self.authorized():
+                    return
+                parts = self.path.strip("/").split("/")
+                if len(parts) == 4 and parts[1] == "f" and parts[2] in storage.files:
+                    del storage.files[parts[2]]
+                    storage.deleted.append(parts[3])
+                    self.answer(204, b"")
+                else:
+                    self.answer(404, {"error": "no such file"})
+
             def do_GET(self):
                 if not self.authorized():
                     return
@@ -230,9 +242,13 @@ class Engine:
     the bearer token it came with, answered 201 with an id."""
 
     TOKEN = "engine-test-token"
+    # A member of the gates' group, reading one with their own token.
+    READ_TOKEN = "engine-member-token"
 
     def __init__(self):
         self.gates: list[dict] = []
+        self.decided: dict[str, dict] = {}  # by gate id: state and decided_by, as a reviewer decided it
+        self.tampered: set[str] = set()
         engine = self
 
         class Handler(BaseHTTPRequestHandler):
@@ -245,6 +261,20 @@ class Engine:
                 self.send_header("Content-Length", str(len(data)))
                 self.end_headers()
                 self.wfile.write(data)
+
+            def do_GET(self):
+                gate_id = self.path.removeprefix("/requests/")
+                if self.headers.get("Authorization") != f"Bearer {Engine.READ_TOKEN}":
+                    return self.answer(401, {"refused": "no-token"})
+                number = int(gate_id.removeprefix("gate-")) if gate_id.startswith("gate-") else 0
+                if not 0 < number <= len(engine.gates):
+                    return self.answer(403, {"refused": "not-your-request"})
+                gate, decided = engine.gates[number - 1], engine.decided.get(gate_id, {})
+                text = gate["plan"] + (" " if gate_id in engine.tampered else "")
+                self.answer(200, {"id": gate_id, "kind": "gate", "state": decided.get("state", "awaiting"),
+                                  "group": gate["group"], "plan_sha256": hashlib.sha256(gate["plan"].encode()).hexdigest(),
+                                  "plan_text": text, "decided_by": decided.get("decided_by", {}),
+                                  "decided_at": "2026-12-07T10:00:00Z" if decided else ""})
 
             def do_POST(self):
                 body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
