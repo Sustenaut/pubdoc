@@ -2,6 +2,13 @@
   "version": 2,
   "uses": [
     {
+      "plugin": "auth.sign-in",
+      "paths": [
+        "src/pubdoc/storage.py"
+      ],
+      "mode": "required"
+    },
+    {
       "plugin": "github.actions-oidc",
       "paths": [
         ".github/workflows/wheel.yml"
@@ -19,8 +26,7 @@
       "plugin": "github.repo-ops",
       "paths": [
         ".github/workflows/wheel.yml",
-        "src/pubdoc/cli.py",
-        "src/pubdoc/storage.py"
+        "src/pubdoc/cli.py"
       ],
       "mode": "required"
     },
@@ -77,12 +83,6 @@
     {
       "path": "src/pubdoc/projects.py",
       "program": "git",
-      "until": "2026-12-31",
-      "reason": "Not moved onto Caller.run yet, when the nightly moved the integrations scan"
-    },
-    {
-      "path": "src/pubdoc/storage.py",
-      "program": "gh",
       "until": "2026-12-31",
       "reason": "Not moved onto Caller.run yet, when the nightly moved the integrations scan"
     },

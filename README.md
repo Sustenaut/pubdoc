@@ -320,8 +320,12 @@ storage: {tenant: publet-design}
 corpus: {path: corpus}                          # from the project: <project>/corpus
 ```
 
-Storage takes `$PUBDOC_STORAGE_TOKEN`, else `$GITHUB_TOKEN`, else `gh auth
-token`: a token that may push to the tenant's repository. Signing and
+Storage takes `$PUBDOC_STORAGE_TOKEN`, else `$GITHUB_TOKEN`, else your
+signed-in storage token: the session `integrations storage-token` keeps,
+which pubdoc refreshes itself. The first time, and a day after signing in,
+it opens the team sign-in in a browser. Your account needs the tenant's
+storage role (for documents, `storage-documents`). `$GITHUB_TOKEN` goes once
+storage stops taking GitHub tokens. Signing and
 verifying need publet's `pub` 0.4 or 0.5 (`cargo install --locked --git
 https://github.com/Sustenaut/publet --tag v0.5.0 publet-cli`, or the static
 `pub` each release attaches); comparing

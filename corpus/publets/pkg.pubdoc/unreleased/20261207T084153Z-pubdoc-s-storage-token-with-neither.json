@@ -1,0 +1,4 @@
+{
+  "category": "changed",
+  "change": "pubdoc's storage token, with neither PUBDOC_STORAGE_TOKEN nor GITHUB_TOKEN set, is the person's signed-in storage token from pubint's team sign-in (the session integrations storage-token keeps; a browser sign-in the first time and a day after), kept four of its five minutes, in place of the GitHub CLI's token; GITHUB_TOKEN goes once storage stops taking GitHub tokens"
+}

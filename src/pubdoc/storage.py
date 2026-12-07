@@ -1,9 +1,14 @@
 """storage.sustenaut.eu's file routes, as pubdoc uses them: upload a render
 to a tenant, where it is named by its SHA-256, and fetch it back.
 
-A token is $PUBDOC_STORAGE_TOKEN, else $GITHUB_TOKEN, else `gh auth token`:
-a GitHub token that may push to the tenant's repository, which an editors
-tenant takes for both, or a workflow's OpenID Connect token for reading.
+A token is $PUBDOC_STORAGE_TOKEN, else $GITHUB_TOKEN, else the signed-in
+storage token of the person at this machine: the one `integrations
+storage-token` keeps, from pubint in this process. The first time, and a day
+after signing in, that opens the team sign-in in a browser; then it only
+refreshes. Its access token lasts five minutes, so pubdoc keeps it four and
+then asks again. $PUBDOC_STORAGE_TOKEN takes any token storage accepts, such
+as a workflow's OpenID Connect token. $GITHUB_TOKEN stays until storage stops
+taking GitHub tokens for its tenants, and goes with that step.
 """
 
 from __future__ import annotations
@@ -12,8 +17,8 @@ import hashlib
 import json
 import os
 import posixpath
-import shutil
-import subprocess
+import sys
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -26,16 +31,42 @@ class StorageError(Exception):
     pass
 
 
-def token() -> str | None:
+# The signed-in access token lasts 300 s; one older than this is asked for again.
+KEEP = 240.0
+_signed_in: tuple[str, float] | None = None
+
+
+def token() -> str:
     for name in ("PUBDOC_STORAGE_TOKEN", "GITHUB_TOKEN"):
         if os.environ.get(name):
             return os.environ[name]
-    gh = shutil.which("gh")
-    if gh:
-        done = subprocess.run([gh, "auth", "token"], capture_output=True, text=True)
-        if done.returncode == 0 and done.stdout.strip():
-            return done.stdout.strip()
-    return None
+    global _signed_in
+    now = time.monotonic()
+    if _signed_in is None or now - _signed_in[1] >= KEEP:
+        _signed_in = (signed_in(), now)
+    return _signed_in[0]
+
+
+def signed_in() -> str:
+    """The person's storage access token, through the team sign-in: refreshed from
+    the session `integrations storage-token` keeps, or after a sign-in in a browser.
+    pubint is imported here, only where no token is set."""
+    from integrations import storage_token as st
+    from integrations.calls import Caller, IntegrationError
+    from integrations.clients.sign_in import SignIn
+
+    def say(line: str) -> None:
+        print(line, file=sys.stderr, flush=True)
+
+    sign_in = SignIn(Caller("Sustenaut/pubdoc", "pubdoc"), st.CLIENT, st.ISSUER)
+    try:
+        found = st.tokens(sign_in, st.Session(st.state_file(), sign_in), lambda: st.in_browser(sign_in, say))
+    except (st.NotSignedIn, st.UnsafeFile, st.SignInFailed, IntegrationError) as e:
+        raise StorageError(f"storage sign-in: {e}") from None
+    if not found.claims.get("access"):
+        say(f"pubdoc: {found.claims.get('email', 'you')} holds no storage role: a controller gives one on "
+            f"{st.ISSUER}/access")
+    return found.access_token
 
 
 def sha256(data: bytes) -> str:
