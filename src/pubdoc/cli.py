@@ -432,7 +432,10 @@ def build_all() -> int:
     return 1 if failed else 0
 
 
-def review_context(typst: str) -> review.Context:
+def review_context(typst: str, egress: str | None = None) -> review.Context:
+    """With `egress` (--egress), links' requests leave from that node, through
+    integrations' net.exit: "" is a project with no node attached, and a node that
+    can't be used now leaves links unchecked, saying why."""
     def build_logged(doc: Doc, log: list[str]) -> str | None:
         return build(doc, typst, log=log)
 
@@ -440,11 +443,21 @@ def review_context(typst: str) -> review.Context:
         return f"{review.first_line([typst, '--version'])}; curvenote {CURVENOTE_VERSION}"
 
     from integrations.calls import Caller
+    from integrations.clients.exit import Exits, ExitUnavailable
     from integrations.clients.links import Links
     caller = Caller("pubdoc", "review")
+    way, unchecked = None, ""
+    if egress == "":
+        unchecked = "no egress attached"
+    elif egress is not None:
+        try:
+            way = Exits(caller).egress(egress)
+        except ExitUnavailable as e:
+            unchecked = f"exit unavailable: {e.reason}"
     return review.Context(build=build_logged, tool_versions=tool_versions,
-                          links=Links(caller, user_agent=f"pubdoc/{version()}"),
-                          links_version=f"pubint {metadata.version('pubint')}", caller=caller)
+                          links=Links(caller, user_agent=f"pubdoc/{version()}", egress=way),
+                          links_version=f"pubint {metadata.version('pubint')}", caller=caller,
+                          unchecked=unchecked, via=way.node if way else "")
 
 
 def cmd_review(args: argparse.Namespace) -> int:
@@ -464,8 +477,8 @@ def cmd_review(args: argparse.Namespace) -> int:
     for name in [*args.only, *args.advisory]:
         if name not in registry.CHECKERS:
             die(f"no checker {name!r} ({', '.join(registry.CHECKERS)})", 2)
-    context = review_context(resolve_typst())
-    outcome = {"passed": 0, "failed": 0, "not checked": 0}
+    context = review_context(resolve_typst(), args.egress)
+    outcome = {"passed": 0, "failed": 0, "not checked": 0, "unchecked": 0}
     at = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     facts: list[dict] = []
     for doc in docs:
@@ -481,7 +494,8 @@ def cmd_review(args: argparse.Namespace) -> int:
             print("  no automatic review steps" + (f" among {', '.join(args.only)}" if args.only else ""))
         statuses = {r.status for r in results}
         key = ("failed" if review.FAILED in statuses
-               else "not checked" if review.SKIPPED in statuses else "passed")
+               else "not checked" if review.SKIPPED in statuses
+               else "unchecked" if review.UNCHECKED in statuses else "passed")
         outcome[key] += 1
     print(f"reviewed {len(docs)} doc(s): " + ", ".join(f"{n} {k}" for k, n in outcome.items() if n))
     if args.json:
@@ -865,6 +879,9 @@ def parser() -> argparse.ArgumentParser:
         ("--advisory", {"action": "append", "default": [], "metavar": "CHECKER",
                         "help": "say this checker's findings as notes, blocking nothing (again for more): "
                                 "a pull request's links, whose answer depends on the world"}),
+        ("--egress", {"metavar": "NODE", "help": "links' requests leave from this node, the one the project has "
+                      "attached (integrations' net.exit); an empty NODE is no node attached. A node that can't "
+                      "be used leaves links unchecked, which blocks nothing"}),
         ("--json", {"metavar": "FILE", "help": "also write each result as a JSON line to FILE, a fact "
                                                "for a history kept elsewhere (observability)"}))
     add("preview", cmd_preview, "review-builder's watch, build and Accept loop over one PDF render",

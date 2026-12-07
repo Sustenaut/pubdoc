@@ -6,7 +6,9 @@ findings behind it. `passed` and `failed` are the checker's verdict;
 `skipped` is a checker pubdoc registers but cannot run yet, which is never
 counted as passed. A doc passes its automatic review when no checker
 failed and none was skipped: a step that could not run has not shown
-anything.
+anything. `unchecked` is links run with `--egress` when that egress can't be
+used (no node attached, or the node unavailable): its https links were not
+tried, which blocks nothing and is said in its notes.
 
     build         every variant and layout the doc keeps builds, and no tool
                   warns of a missing font or an unresolved reference
@@ -38,6 +40,8 @@ PASSED, FAILED, SKIPPED = "passed", "failed", "skipped"
 FROZEN = "skipped (frozen as sent)"
 # A checker run with --advisory: what it found is said as notes and blocks nothing.
 ADVISORY = "passed (advisory)"
+# links with --egress that can't be used: its https links were not tried.
+UNCHECKED = "unchecked"
 
 # A tool's warning that a render silently differs from its source: a font
 # fell back to another, or a reference, citation or label resolved to
@@ -76,6 +80,11 @@ class Context:
     links_version: str = ""
     # integrations' Caller, which runs codespell as local.tools' codespell-local.
     caller: Any = None
+    # Why links can't try https links this run ("no egress attached", "exit
+    # unavailable: ..."), or "" when it can.
+    unchecked: str = ""
+    # The node links' requests leave from (--egress), or "" for this machine.
+    via: str = ""
     # Each URL's answer, once per review, however many docs cite it.
     resolved: dict[str, Any] = field(default_factory=dict)
 
@@ -137,6 +146,8 @@ def check_links(doc: Doc, context: Context) -> Result:
                 if not url.startswith("https://"):
                     notes.append(f"{where}:{number}: {url}: not https, not tried")
                     continue
+                if context.unchecked:
+                    continue
                 if url not in context.resolved:
                     context.resolved[url] = context.links.resolve(url)
                 answer = context.resolved[url]
@@ -152,6 +163,11 @@ def check_links(doc: Doc, context: Context) -> Result:
                                     "above the doc to name publets")
                 elif local not in names:
                     findings.append(f"{where}:{number}: {{pub}}`{name}` names no publet in publets-local.json")
+    if context.unchecked:
+        return Result("links", context.links_version, FAILED if findings else UNCHECKED, findings,
+                      [context.unchecked, *notes])
+    if context.via:
+        notes.insert(0, f"tried through the egress of {context.via}")
     return Result("links", context.links_version, FAILED if findings else PASSED, findings, notes)
 
 
