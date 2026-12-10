@@ -2,7 +2,7 @@
   "claims": {
     "identity": {
       "class": "archival",
-      "content": "pubdoc 0.8.0 is released as v0.8.0 from commit 0f966613ef8c2f8c7394a592ab6a5734350421d1.",
+      "content": "pubdoc 0.8.1 is released as v0.8.1 from commit ebe24b7e5b82d3b7cd0746deba24ed4644f3a5ac.",
       "data": {
         "columns": [
           {
@@ -27,25 +27,25 @@
         "rows": [
           [
             "pubdoc",
-            "0.8.0",
+            "0.8.1",
             "",
             "",
-            "v0.8.0",
-            "0f966613ef8c2f8c7394a592ab6a5734350421d1"
+            "v0.8.1",
+            "ebe24b7e5b82d3b7cd0746deba24ed4644f3a5ac"
           ]
         ]
       },
-      "scope": "the published release v0.8.0 of pubdoc",
+      "scope": "the published release v0.8.1 of pubdoc",
       "sources": [
         {
           "ref": "pubdoc",
-          "revision": "0f966613ef8c2f8c7394a592ab6a5734350421d1"
+          "revision": "ebe24b7e5b82d3b7cd0746deba24ed4644f3a5ac"
         }
       ]
     },
     "release": {
       "class": "archival",
-      "content": "pubdoc 0.8.0 was released on 2026-12-07 from commit 0f966613ef8c2f8c7394a592ab6a5734350421d1 with these changes.",
+      "content": "pubdoc 0.8.1 was released on 2026-12-10 from commit ebe24b7e5b82d3b7cd0746deba24ed4644f3a5ac with these changes.",
       "data": {
         "columns": [
           {
@@ -58,35 +58,23 @@
         "rows": [
           [
             "added",
-            "pubdoc review --only CHECKER runs just that checker of each doc's, --advisory CHECKER says its findings as notes that block nothing (passed (advisory)), and --json FILE writes each result as a JSON line, a fact for a history kept elsewhere"
-          ],
-          [
-            "added",
-            "pubdoc review --egress NODE sends links' requests out through the node a project has attached (integrations' net.exit, pubint 0.23.5); with no node attached, or a node that can't be used, links is unchecked, which blocks nothing, and its notes say why"
-          ],
-          [
-            "added",
-            "pubdoc candidate, run by the docs workflow on main: each changed doc's checks, its renders and findings as drafts in the drafts tenant (storage.drafts, never kept), and a gate on the engine's approvals page per reviewer its human steps need, for each variant (group docs-reviewers, 168 hours), its plan naming the renders by SHA-256"
-          ],
-          [
-            "changed",
-            "pubdoc's storage token, with neither PUBDOC_STORAGE_TOKEN nor GITHUB_TOKEN set, is the person's signed-in storage token from pubint's team sign-in (the session integrations storage-token keeps; a browser sign-in the first time and a day after), kept four of its five minutes, in place of the GitHub CLI's token; GITHUB_TOKEN goes once storage stops taking GitHub tokens"
+            "pubdoc approve --gate ID: a doc with a human review step, where the repository makes candidates, is approved only on its reviewers' sign-off: the gates read with your engine token (pubint 0.23.7's integrations engine-token), N distinct reviewers on one candidate, the reviewed drafts signed, each decision in a review claim, and the drafts deleted after (--keep-drafts); candidate's plan gains its date"
           ]
         ]
       },
       "depends": [
         "#identity"
       ],
-      "scope": "the published release v0.8.0 of pubdoc",
+      "scope": "the published release v0.8.1 of pubdoc",
       "sources": [
         {
           "ref": "pubdoc",
-          "revision": "0f966613ef8c2f8c7394a592ab6a5734350421d1"
+          "revision": "ebe24b7e5b82d3b7cd0746deba24ed4644f3a5ac"
         }
       ]
     }
   },
-  "created": "2026-12-07T00:00:00Z",
+  "created": "2026-12-10T00:00:00Z",
   "sections": [
     {
       "heading": "Identity",
