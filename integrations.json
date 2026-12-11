@@ -9,6 +9,13 @@
       "mode": "required"
     },
     {
+      "plugin": "bitwarden.secrets",
+      "paths": [
+        "pubrules.json"
+      ],
+      "mode": "required"
+    },
+    {
       "plugin": "github.actions-oidc",
       "paths": [
         ".github/workflows/wheel.yml",
@@ -39,6 +46,13 @@
       "mode": "required"
     },
     {
+      "plugin": "net.exit",
+      "paths": [
+        "src/pubdoc/cli.py"
+      ],
+      "mode": "advisory"
+    },
+    {
       "plugin": "sonarcloud.scan",
       "paths": [
         ".github/workflows/ci.yml"
@@ -51,13 +65,6 @@
         "src/pubdoc/cli.py"
       ],
       "mode": "required"
-    },
-    {
-      "plugin": "net.exit",
-      "paths": [
-        "src/pubdoc/cli.py"
-      ],
-      "mode": "advisory"
     }
   ],
   "own_hosts": [
