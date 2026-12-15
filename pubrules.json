@@ -4,7 +4,7 @@
   "ci": {
     "language": "python",
     "release": {
-      "pubrel": "0.9.1"
+      "pubrel": "0.9.2"
     },
     "with": {
       "sonar-args": "-Dsonar.issue.ignore.multicriteria=pylock -Dsonar.issue.ignore.multicriteria.pylock.ruleKey=text:S8565 -Dsonar.issue.ignore.multicriteria.pylock.resourceKey=pyproject.toml -Dsonar.coverage.exclusions=src/pubdoc/plugins/**"
@@ -18,22 +18,25 @@
     ],
     "release_app": 5529889
   },
-  "signing_keys": [
-    {
-      "path": "corpus/.publet/signing.key",
-      "bitwarden": {
+  "bitwarden": {
+    "version": 1,
+    "signing_keys": [
+      {
+        "path": "corpus/.publet/signing.key",
         "project": {
           "id": "377de170-5487-40f7-9a01-b4f50064e1c5",
           "name": "Pub"
         },
         "name": "pub-signing-key-pubdoc"
       }
-    }
-  ],
+    ]
+  },
   "mirror": {
     "wheels": "https://storage.sustenaut.eu/wheels",
     "terraform": "https://storage.sustenaut.eu/terraform",
     "pypi": "https://storage.sustenaut.eu/pypi"
   },
-  "wheel": {"pypi": true}
+  "wheel": {
+    "pypi": true
+  }
 }
