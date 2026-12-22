@@ -43,9 +43,12 @@ from .projects import VERSIONS, Doc, Render
 
 INDEX = "versions.yml"
 LOCK = "corpus.lock"
-PUB_SUPPORTED = ("0.4.", "0.5.")
+PUB_SUPPORTED = ("0.4.", "0.5.", "0.6.", "0.7.", "0.8.")
+# pub 0.6 made sha2-384 the hash new objects are named by (pub:sha2-384:...) and
+# ML-DSA-87 the algorithm of new keys; an earlier pub cannot read such an object.
+PUB_READS_SHA2_384 = ("0.6.", "0.7.", "0.8.")
 PUB_INSTALL = ("cargo install --locked --git https://github.com/Sustenaut/publet "
-               "--tag v0.5.0 publet-cli")
+               "--tag v0.8.0 publet-cli")
 IDENTITY = ["doc", "variant", "version", "approved", "approved_by", "pubdoc", "commit", "rebuilt_from"]
 SOURCES = ["path", "sha256"]
 RENDERS = ["layout", "format", "sha256", "bytes", "url"]
@@ -65,20 +68,34 @@ def pub_program() -> str:
     return os.environ.get("PUB", "pub")
 
 
-def require_pub() -> str:
+def holds_sha2_384(corpus: Path) -> bool:
+    """Whether `corpus` commits any object named by sha2-384, which only
+    pub 0.6 and later read."""
+    return any((corpus / "objects").glob("pub_sha2-384_*.cbor"))
+
+
+def require_pub(corpus: Path | None = None) -> str:
+    """The pub to run: one pubdoc drives, and, for a corpus holding objects
+    named by sha2-384, one that reads them."""
     program = shutil.which(pub_program())
     if not program:
         raise VersionError(f"no `{pub_program()}` on PATH: pubdoc signs and verifies versions with "
-                           f"publet's pub 0.4 or 0.5; install it: {PUB_INSTALL}")
+                           f"publet's pub 0.4 to 0.8; install it: {PUB_INSTALL}")
     first = subprocess.run([program, "--version"], capture_output=True, text=True).stdout.split("\n")[0]
     if not any(first.startswith(f"pub {v}") for v in PUB_SUPPORTED):
-        raise VersionError(f"pubdoc drives pub 0.4 or 0.5, and `{program} --version` says {first!r}; "
+        raise VersionError(f"pubdoc drives pub 0.4 to 0.8, and `{program} --version` says {first!r}; "
                            f"install it: {PUB_INSTALL}")
+    if (corpus and not any(first.startswith(f"pub {v}") for v in PUB_READS_SHA2_384)
+            and holds_sha2_384(corpus)):
+        raise VersionError(f"{projects.shown(corpus)} holds objects named by sha2-384, which pub reads "
+                           f"from 0.6 on, and `{program} --version` says {first!r}; install it: {PUB_INSTALL}")
     return program
 
 
-def run_pub(where: Path, *args: str) -> str:
-    done = subprocess.run([require_pub(), *args], cwd=where, capture_output=True, text=True)
+def run_pub(where: Path, *args: str, corpus: Path | None = None) -> str:
+    """pub's output for `args`, run in `where`; the pub must read `corpus`
+    (`where` itself unless named)."""
+    done = subprocess.run([require_pub(corpus or where), *args], cwd=where, capture_output=True, text=True)
     if done.returncode != 0:
         raise VersionError(f"pub {' '.join(args)} failed in {projects.shown(where)}:\n"
                            f"{done.stdout}{done.stderr}".rstrip())
@@ -322,7 +339,7 @@ def publish(doc: Doc, variant: str, approval: Approval, renders: list[Render],
     if not (corpus / "corpus.json").is_file():
         raise VersionError(f"no corpus at {projects.shown(corpus)}: make it with `pub corpus init` there, "
                            "and its signing key with `pub sign --generate-key --principal=human`")
-    require_pub()
+    require_pub(corpus)
     index = read_index(doc)
     before = latest(index, variant)
     number = int(before["version"]) + 1 if before else 1
@@ -399,7 +416,7 @@ def verify_corpus(corpus: Path) -> None:
         (Path(scratch) / "corpus.json").write_text(json.dumps({
             "name": "verify", "label": "verify", "bound": 67108864,
             "parents": [{"alias": "checked", "path": str(corpus)}]}), encoding="utf-8")
-        run_pub(Path(scratch), "corpus", "status")
+        run_pub(Path(scratch), "corpus", "status", corpus=corpus)
 
 
 def claim_rows(corpus: Path, cid: str, names: list[str]) -> list[list]:

@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import datetime
 import json
+import re
 import stat
 import subprocess
 import sys
@@ -157,7 +158,20 @@ def index(repo, doc):
 def records(repo, doc, number, variant, who):
     entry = next(e for e in index(repo, doc)["versions"] if e["variant"] == variant and e["version"] == number)
     assert entry["approved_by"] == who, entry
-    assert entry["publet"].startswith("pub:sha2-256:"), entry
+    assert entry["publet"].startswith(("pub:sha2-256:", "pub:sha2-384:")), entry
+
+
+@then(parsers.parse('"{doc}"\'s version {number:d} of "{variant}" is a publet named by sha2-384'))
+def named_by_sha2_384(repo, doc, number, variant):
+    entry = next(e for e in index(repo, doc)["versions"] if e["variant"] == variant and e["version"] == number)
+    assert re.fullmatch(r"pub:sha2-384:[a-z2-7]{77}", entry["publet"]), entry
+
+
+@then(parsers.parse('every object in "{directory}" is named by sha2-384'))
+def objects_named_by_sha2_384(repo, directory):
+    names = sorted(p.name for p in (repo / directory).glob("*.cbor"))
+    assert names, f"no objects in {directory}"
+    assert all(re.fullmatch(r"pub_sha2-384_[a-z2-7]{77}\.cbor", n) for n in names), names
 
 
 @then(parsers.parse('"{doc}"\'s version {number:d} supersedes version {earlier:d}'))

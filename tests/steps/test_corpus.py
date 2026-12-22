@@ -26,6 +26,11 @@ def pub_installed(fakes):
     executable(fakes / "pub", PUB.replace("#!PYTHON", f"#!{sys.executable}"))
 
 
+@given(parsers.parse('pub says it is "{first_line}"'))
+def pub_version(env, first_line):
+    env["PUBDOC_TEST_PUB_VERSION"] = first_line
+
+
 @given("pubsec is a stand-in")
 def pubsec_stand_in(fakes, env):
     executable(fakes / "pubsec", PUBSEC)
@@ -40,7 +45,7 @@ def pubdoc_ran(repo, run, env, args):
 
 
 def trusted(repo) -> str:
-    return re.search(r"key: (pub:sha2-256:\S+?)}", (repo / "pubdoc.yml").read_text()).group(1)
+    return re.search(r"key: (pub:sha2-(?:256|384):\S+?)}", (repo / "pubdoc.yml").read_text()).group(1)
 
 
 @pytest.fixture

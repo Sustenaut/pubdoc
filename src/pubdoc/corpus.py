@@ -35,6 +35,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import re
 import shutil
 import subprocess
 import tempfile
@@ -48,6 +49,9 @@ PUBSEC_SHA256 = "e1f5fd270a6af71821a8b41287987ae18ba3af19bb9858c2003a9301805ae96
 STORE = ".publet"
 KEY_FILE = "signing.key"
 RULES = "pubrules.json"
+# A key's name: sha2-256 for one pub 0.5 or earlier made (Ed25519), sha2-384
+# for one pub 0.6 and later make (ML-DSA-87).
+KEY_NAME = re.compile(r"^pub:sha2-(256|384):[a-z2-7]+$")
 # When pub 0.4 and earlier dated every key made without --created.
 LEGACY_CREATED = "2026-09-16T00:00:00Z"
 
@@ -211,7 +215,7 @@ def init(project: projects.Project | None, root: Path, backup_name: str | None,
             done.append(f"made the corpus {projects.shown(corpus)}")
         versions.run_pub(corpus, "sign", "--generate-key", "--principal=human")
         key = author(corpus)
-        if not (key and key.startswith("pub:sha2-256:")):
+        if not (key and KEY_NAME.match(key)):
             raise CorpusError(f"pub made a key, and {projects.shown(corpus / STORE / 'config')} names none")
         write_key(root, file, os.path.relpath(corpus, file.parent), key)
         done.append(f"made its key {key}, trusted in {projects.shown(file)}")

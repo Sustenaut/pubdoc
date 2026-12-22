@@ -98,7 +98,7 @@
       "additionalProperties": false,
       "properties": {
         "path": {"type": "string", "minLength": 1},
-        "key": {"type": "string", "pattern": "^pub:sha2-256:[a-z2-7]+$", "description": "The corpus's signing key: the one verify trusts."}
+        "key": {"type": "string", "pattern": "^pub:sha2-(256|384):[a-z2-7]+$", "description": "The corpus's signing key: the one verify trusts."}
       }
     },
     "name": {"type": "string", "pattern": "^[a-z0-9][a-z0-9-]*$"},
