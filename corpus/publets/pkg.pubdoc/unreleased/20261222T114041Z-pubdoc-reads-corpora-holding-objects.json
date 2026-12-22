@@ -1,0 +1,4 @@
+{
+  "category": "fixed",
+  "change": "pubdoc reads corpora holding objects named by sha2-384, which publet's pub 0.6 and later make (release corpora gain sha2-384 attestation objects): it drives pub 0.4 to 0.8, refuses a pub before 0.6 for a corpus holding a sha2-384 object, takes a corpus key named pub:sha2-256: or pub:sha2-384: (an ML-DSA-87 key pub 0.6 and later make) from pub and in corpus.key, and its install hint names publet v0.8.0"
+}

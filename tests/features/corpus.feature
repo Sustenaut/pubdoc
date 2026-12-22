@@ -40,6 +40,14 @@ Feature: pubdoc corpus init makes the corpus versions are signed in, once
     And it prints "backed up as pub-signing-key-demo"
     And the trusted key is the one remembered
 
+  Scenario: pub 0.8 makes an ML-DSA-87 key, named by sha2-384, and it is trusted
+    Given pub says it is "pub 0.8.0"
+    When I run pubdoc "corpus" "init" "--bitwarden-project" "11111111-2222-3333-4444-555555555555" "--backup-name" "pub-signing-key-demo"
+    Then it succeeds
+    And it prints "made its key pub:sha2-384:"
+    And "pubdoc.yml" contains "corpus: {path: corpus, key: pub:sha2-384:"
+    And "corpus/.publet/signing.key" contains "mldsa87:"
+
   Scenario: A key the config trusts but this machine lacks is restored, never made again
     Given pubdoc "corpus" "init" "--bitwarden-project" "11111111-2222-3333-4444-555555555555" "--backup-name" "pub-signing-key-demo" has run
     And the trusted key is remembered

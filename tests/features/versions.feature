@@ -105,11 +105,11 @@ Feature: Approving a doc makes a signed version, its renders in storage
     Then the exit code is 1
     And stderr mentions "no corpus at elsewhere"
 
-  Scenario Outline: approve needs publet's pub 0.4 or 0.5
+  Scenario Outline: approve needs publet's pub 0.4 to 0.8
     Given pub says it is "<first line>"
     When I run pubdoc "approve" "job-applications/globex"
     Then the exit code is 1
-    And stderr mentions "pubdoc drives pub 0.4 or 0.5"
+    And stderr mentions "pubdoc drives pub 0.4 to 0.8"
 
     Examples:
       | first line |
@@ -120,6 +120,29 @@ Feature: Approving a doc makes a signed version, its renders in storage
     Given pub says it is "pub 0.5.0"
     When I run pubdoc "approve" "job-applications/globex"
     Then it succeeds
+
+  Scenario: pub 0.8 signs a version in objects named by sha2-384, and verify reads them
+    Given pub says it is "pub 0.8.0"
+    And pubdoc "approve" "job-applications/acme" has run
+    When I run pubdoc "verify" "--remote"
+    Then it succeeds
+    And it prints "verified 1 doc(s)' versions against 1 signed corpus(es), and every render in storage"
+    And "job-applications/acme" records version 1 of "research", approved by "schryer"
+    And "job-applications/acme"'s version 1 of "research" is a publet named by sha2-384
+    And every object in "corpus/objects" is named by sha2-384
+
+  Scenario: An unreleased pub 0.8 build drives pubdoc too
+    Given pub says it is "pub 0.8.0+unreleased.v0.8.0-3-g4d785e8"
+    When I run pubdoc "approve" "job-applications/globex"
+    Then it succeeds
+
+  Scenario: A pub before 0.6 cannot verify a corpus holding sha2-384 objects
+    Given pub says it is "pub 0.8.0"
+    And pubdoc "approve" "job-applications/acme" has run
+    And pub says it is "pub 0.5.0"
+    When I run pubdoc "verify"
+    Then the exit code is 1
+    And stderr mentions "holds objects named by sha2-384, which pub reads from 0.6 on"
 
   Scenario: versions lists a doc's versions, newest first
     Given pubdoc "approve" "job-applications/globex" has run

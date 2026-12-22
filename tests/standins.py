@@ -3,10 +3,10 @@ file routes, and poppler's pdfinfo, pdftotext and pdftoppm.
 
 The `pub` stand-in keeps a corpus the way pub does, as far as pubdoc sees
 it: publish writes each claim of a publet's source as an object named by
-its SHA-256, records them in corpus.lock with the corpus's key, and signs
+its SHA-256 (SHA-384 when it says it is pub 0.6 or later), records them in corpus.lock with the corpus's key, and signs
 the generation (here, a digest of its members under the key); corpus
-status, run with the corpus as a parent, checks every object's hash and
-that signature; read prints an object. It refuses to publish without
+status, run with the corpus as a parent, checks every object's hash, by
+the algorithm its name gives, and that signature; read prints an object. It refuses to publish without
 .publet/signing.key, as pub does.
 """
 
@@ -27,8 +27,27 @@ from pathlib import Path
 with open(os.environ["PUBDOC_TEST_LOG"], "a") as log:
     log.write(f"pub|{os.getcwd()}|{' '.join(sys.argv[1:])}\n")
 
-def cid(data):
-    return "pub:sha2-256:" + base64.b32encode(hashlib.sha256(data).digest()).decode().lower().rstrip("=")
+VERSION = os.environ.get("PUBDOC_TEST_PUB_VERSION", "pub 0.4.0")
+MAJOR, MINOR = (int(n) for n in VERSION.split()[-1].split("+")[0].split(".")[:2])
+# As pub 0.6 and later do, a newer pub names new objects by sha2-384 (and
+# makes ML-DSA-87 keys); an earlier one by sha2-256.
+NEW_ALG = "sha2-384" if (MAJOR, MINOR) >= (0, 6) else "sha2-256"
+HASHES = {"sha2-256": hashlib.sha256, "sha2-384": hashlib.sha384}
+
+def cid(data, alg=None):
+    alg = alg or NEW_ALG
+    return f"pub:{alg}:" + base64.b32encode(HASHES[alg](data).digest()).decode().lower().rstrip("=")
+
+def alg_of(name):
+    """The hash a name (a CID, or an object's file name) says it is by."""
+    return name.replace("_", ":").split(":")[1]
+
+def holds(name, data):
+    """Whether `data` hashes to `name`, by the algorithm the name gives; a pub
+    before 0.6 cannot read a sha2-384 one."""
+    if alg_of(name) not in HASHES or (alg_of(name) == "sha2-384" and NEW_ALG == "sha2-256"):
+        sys.exit(f"cannot read {name}: unknown hash {alg_of(name)}")
+    return file_of(cid(data, alg_of(name))) == file_of(name.replace("_", ":").removesuffix(".cbor"))
 
 def key_object(secret):
     """A key's object, as pub makes it: from the secret's public half (here
@@ -54,7 +73,7 @@ def set_author(value):
     (here / ".publet" / "config").write_text(f"author={value}\n")
 
 if args == ["--version"]:
-    print(os.environ.get("PUBDOC_TEST_PUB_VERSION", "pub 0.4.0"))
+    print(VERSION)
 elif args == ["init"]:
     set_author("pub:sha2-256:placeholder")
 elif args == ["corpus", "init"]:
@@ -64,7 +83,7 @@ elif args[:2] == ["sign", "--generate-key"]:
     key = here / ".publet" / "signing.key"
     if key.exists():
         sys.exit(f"{key} already exists")
-    key.write_text(os.urandom(32).hex() + "\n")
+    key.write_text(("mldsa87:" if NEW_ALG == "sha2-384" else "") + os.urandom(32).hex() + "\n")
     set_author(key_of(key.read_bytes()))
     print(f"key      {key_of(key.read_bytes())}")
 elif args[:2] == ["sign", "--restore-key"]:
@@ -119,7 +138,7 @@ elif args[:1] == ["read"]:
     if not path.is_file():
         sys.exit(f"not in objects: {target}")
     data = path.read_bytes()
-    if cid(data) != target:
+    if not holds(target, data):
         sys.exit(f"{path} no longer hashes to {target}")
     print(json.dumps({"cid": target, "mode": "dir", "object": json.loads(data)}))
 elif args[:2] == ["corpus", "status"]:
@@ -127,7 +146,7 @@ elif args[:2] == ["corpus", "status"]:
     generation = json.loads((parent / "generation.json").read_text())
     for name in generation["members"]:
         data = (parent / "objects" / name).read_bytes()
-        if file_of(cid(data)) != name:
+        if not holds(name, data):
             sys.exit(f"parent: {name} does not hash to its name")
     if generation["signature"] != signature(generation["key"], generation["members"]):
         sys.exit("parent: the generation's signature does not verify")

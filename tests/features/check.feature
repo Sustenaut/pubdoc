@@ -126,3 +126,21 @@ Feature: pubdoc check validates every document project in a repository
     Then the exit code is 1
     And stderr mentions "pubdoc.yml: corpus: Additional properties are not allowed ('trust'"
     And stderr mentions "pubdoc.yml: storage.tenant: 'Documents' is not a name"
+
+  Scenario Outline: A corpus key is named by sha2-256 or, made by pub 0.6 and later, sha2-384
+    Given the repository is a git work tree
+    And the file "pubdoc.yml" reads "storage: {tenant: documents}\ncorpus: {path: corpus, key: <key>}"
+    When I run pubdoc "check"
+    Then it succeeds
+
+    Examples:
+      | key |
+      | pub:sha2-256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa |
+      | pub:sha2-384:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa |
+
+  Scenario: A corpus key named by any other hash is refused
+    Given the repository is a git work tree
+    And the file "pubdoc.yml" reads "storage: {tenant: documents}\ncorpus: {path: corpus, key: pub:sha2-512:aaaa}"
+    When I run pubdoc "check"
+    Then the exit code is 1
+    And stderr mentions "pubdoc.yml: corpus.key: 'pub:sha2-512:aaaa' does not match"
