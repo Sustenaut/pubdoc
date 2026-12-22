@@ -3,8 +3,8 @@
   "corpus": {
     "domain": "pub:sha2-256:7u4asmnr4jfihdvcmckal2uxgkbmwawu7b6phngts2sgojppkwmq",
     "generation": {
-      "cid": "pub:sha2-256:yew6ypprte4wpz7flnblfi7heeb5lkzm2exf4anlmzhss72plgua",
-      "index": 16
+      "cid": "pub:sha2-256:owsta5h23dvchhs3w2rsp7p5wdlwfccs2f7kzjyb5pr5symhtvfq",
+      "index": 17
     },
     "imports": {},
     "key": "pub:sha2-256:pymtpc4dkw6posu4vvubrcwenpiv72wlqmlbp6wdgsrzb6aeynuq",
@@ -18,8 +18,8 @@
     ]
   },
   "publets": [
-    {"slug": "pkg.pubdoc", "kind": "doc", "tag": "PKG-PUBDOC-11-2026", "source": "publets/pkg.pubdoc", "cid": "pub:sha2-256:pk7qmneha3dxunnjlikmzffsskwjz35mgcyugqtpg2zbjq3misda", "genesis": "pub:sha2-256:wdw2hzch3rduhhlbyrmn4c5ntewzeykjwqy3b33wscazrif5pkfq", "deps": ["pkg.pubdoc#identity", "pkg.pubdoc#release"]},
-    {"slug": "pkg.pubdoc#identity", "kind": "claim", "source": "publets/pkg.pubdoc", "cid": "pub:sha2-256:b3ylncfusy5pi5t3yoxpzzd5chkxmz7dgx4y3ywebeazjlwvly3a", "genesis": "pub:sha2-256:byg5jtbf3jyfymdflxsxyskhheeqh4jios72he6nq2ieevtiskxq", "deps": []},
-    {"slug": "pkg.pubdoc#release", "kind": "claim", "source": "publets/pkg.pubdoc", "cid": "pub:sha2-256:zprv5kxqhh3hvxj74xfk5dyyjlzic4nz7txxv5pd4xzuexx23phq", "genesis": "pub:sha2-256:aeqewxx6zeozwfbdjfigk6aus2r2boetkznuepx3ff5hhoklf5zq", "deps": ["pkg.pubdoc#identity"]}
+    {"slug": "pkg.pubdoc", "kind": "doc", "tag": "PKG-PUBDOC-11-2026", "source": "publets/pkg.pubdoc", "cid": "pub:sha2-384:7vhslq453c4gddro4wmezaxypvfagffvwqag7zm54v3vhk6lwnbun53gi4xz6rrwffbjclhx2p55g", "genesis": "pub:sha2-256:wdw2hzch3rduhhlbyrmn4c5ntewzeykjwqy3b33wscazrif5pkfq", "deps": ["pkg.pubdoc#identity", "pkg.pubdoc#release"]},
+    {"slug": "pkg.pubdoc#identity", "kind": "claim", "source": "publets/pkg.pubdoc", "cid": "pub:sha2-384:l3md4kvbcnnsjtjyz4u3sb46r63sevlqssyxx67wetlc45bsfpapzbt7wezj2rvnlmzr7j7srtiuq", "genesis": "pub:sha2-256:byg5jtbf3jyfymdflxsxyskhheeqh4jios72he6nq2ieevtiskxq", "deps": []},
+    {"slug": "pkg.pubdoc#release", "kind": "claim", "source": "publets/pkg.pubdoc", "cid": "pub:sha2-384:wyjicilur4utp5vjhdzyn5dqnllvf4ck5xwyraampiii7y2gox5llpxhf7sfqsmxs6ox232kbj5yy", "genesis": "pub:sha2-256:aeqewxx6zeozwfbdjfigk6aus2r2boetkznuepx3ff5hhoklf5zq", "deps": ["pkg.pubdoc#identity"]}
   ]
 }
