@@ -5,6 +5,12 @@
   ],
   "corpus": "corpus",
   "key": "pub:sha2-256:pymtpc4dkw6posu4vvubrcwenpiv72wlqmlbp6wdgsrzb6aeynuq",
+  "keys": {
+    "schryer": [
+      "pub:sha2-256:pymtpc4dkw6posu4vvubrcwenpiv72wlqmlbp6wdgsrzb6aeynuq",
+      "pub:sha2-384:3z7lhlvuqri47tdohv75hpidkwbaxox7irtg74b3qfm7wuefjxft66sdlathrgpv5brl4d5hyjmnq"
+    ]
+  },
   "manifest": {
     "kind": "pyproject",
     "path": "pyproject.toml"
