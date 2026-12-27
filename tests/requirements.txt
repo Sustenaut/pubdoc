@@ -1,7 +1,7 @@
 # The functional suite's direct dependencies. Exact pins only; the resolved
 # set with hashes lives in requirements.lock. Regenerate it with `pubrules lock`.
 # The steps and plugin the suite runs with; the nightly moves the pin.
-pubtestrules==0.8.13
+pubtestrules==0.8.15
 -r requirements-pubrules.txt
 # `make functional` measures the suite, the `pubdoc` processes it starts included.
 coverage==7.16.2
@@ -9,6 +9,6 @@ coverage==7.16.2
 pyyaml==6.0.3
 jsonschema==4.26.0
 # integrations' clients: web.links for the links checker, local.tools' Caller for codespell.
-pubint @ https://github.com/Sustenaut/integrations/releases/download/v0.28.0/pubint-0.28.0-py3-none-any.whl#sha256=0bb3b438d49dda44ea9688a7f9008dd502841bada74a47a3729ba19cfcf9c982
+pubint @ https://github.com/Sustenaut/integrations/releases/download/v0.29.1/pubint-0.29.1-py3-none-any.whl#sha256=c1f1f744e658fbf1e3589d46237edffac41cda2b0f9c9250b041f361bc10b2f4
 # The spelling checker runs codespell; the suite runs the real one, at this version.
 codespell==2.4.3
