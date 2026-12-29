@@ -1,0 +1,1 @@
+{"category": "changed", "change": "pubdoc drives publet's pub 0.9 and 0.10 too (it drove 0.4 to 0.8), and its install hint names publet v0.10.0. Nothing pubdoc runs changed for it: pub build's new need for a source's created is met by the created pubdoc writes, and verify's pub corpus status reads a docs corpus as before"}

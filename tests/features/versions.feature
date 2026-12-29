@@ -105,11 +105,11 @@ Feature: Approving a doc makes a signed version, its renders in storage
     Then the exit code is 1
     And stderr mentions "no corpus at elsewhere"
 
-  Scenario Outline: approve needs publet's pub 0.4 to 0.8
+  Scenario Outline: approve needs publet's pub 0.4 to 0.10
     Given pub says it is "<first line>"
     When I run pubdoc "approve" "job-applications/globex"
     Then the exit code is 1
-    And stderr mentions "pubdoc drives pub 0.4 to 0.8"
+    And stderr mentions "pubdoc drives pub 0.4 to 0.10"
 
     Examples:
       | first line |
@@ -130,6 +130,18 @@ Feature: Approving a doc makes a signed version, its renders in storage
     And "job-applications/acme" records version 1 of "research", approved by "schryer"
     And "job-applications/acme"'s version 1 of "research" is a publet named by sha2-384
     And every object in "corpus/objects" is named by sha2-384
+
+  Scenario Outline: pub 0.9 and 0.10 sign a version in objects named by sha2-384, and verify reads them
+    Given pub says it is "<first line>"
+    And pubdoc "approve" "job-applications/acme" has run
+    When I run pubdoc "verify"
+    Then it succeeds
+    And "job-applications/acme"'s version 1 of "research" is a publet named by sha2-384
+
+    Examples:
+      | first line |
+      | pub 0.9.0  |
+      | pub 0.10.0 |
 
   Scenario: An unreleased pub 0.8 build drives pubdoc too
     Given pub says it is "pub 0.8.0+unreleased.v0.8.0-3-g4d785e8"
