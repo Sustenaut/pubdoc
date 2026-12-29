@@ -43,12 +43,12 @@ from .projects import VERSIONS, Doc, Render
 
 INDEX = "versions.yml"
 LOCK = "corpus.lock"
-PUB_SUPPORTED = ("0.4.", "0.5.", "0.6.", "0.7.", "0.8.")
+PUB_SUPPORTED = ("0.4.", "0.5.", "0.6.", "0.7.", "0.8.", "0.9.", "0.10.")
 # pub 0.6 made sha2-384 the hash new objects are named by (pub:sha2-384:...) and
 # ML-DSA-87 the algorithm of new keys; an earlier pub cannot read such an object.
-PUB_READS_SHA2_384 = ("0.6.", "0.7.", "0.8.")
+PUB_READS_SHA2_384 = ("0.6.", "0.7.", "0.8.", "0.9.", "0.10.")
 PUB_INSTALL = ("cargo install --locked --git https://github.com/Sustenaut/publet "
-               "--tag v0.8.0 publet-cli")
+               "--tag v0.10.0 publet-cli")
 IDENTITY = ["doc", "variant", "version", "approved", "approved_by", "pubdoc", "commit", "rebuilt_from"]
 SOURCES = ["path", "sha256"]
 RENDERS = ["layout", "format", "sha256", "bytes", "url"]
@@ -80,10 +80,10 @@ def require_pub(corpus: Path | None = None) -> str:
     program = shutil.which(pub_program())
     if not program:
         raise VersionError(f"no `{pub_program()}` on PATH: pubdoc signs and verifies versions with "
-                           f"publet's pub 0.4 to 0.8; install it: {PUB_INSTALL}")
+                           f"publet's pub 0.4 to 0.10; install it: {PUB_INSTALL}")
     first = subprocess.run([program, "--version"], capture_output=True, text=True).stdout.split("\n")[0]
     if not any(first.startswith(f"pub {v}") for v in PUB_SUPPORTED):
-        raise VersionError(f"pubdoc drives pub 0.4 to 0.8, and `{program} --version` says {first!r}; "
+        raise VersionError(f"pubdoc drives pub 0.4 to 0.10, and `{program} --version` says {first!r}; "
                            f"install it: {PUB_INSTALL}")
     if (corpus and not any(first.startswith(f"pub {v}") for v in PUB_READS_SHA2_384)
             and holds_sha2_384(corpus)):

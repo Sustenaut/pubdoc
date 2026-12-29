@@ -389,8 +389,8 @@ which pubdoc refreshes itself. The first time, and a day after signing in,
 it opens the team sign-in in a browser. Your account needs the tenant's
 storage role (for documents, `storage-documents`). `$GITHUB_TOKEN` goes once
 storage stops taking GitHub tokens. Signing and
-verifying need publet's `pub` 0.4 to 0.8 (`cargo install --locked --git
-https://github.com/Sustenaut/publet --tag v0.8.0 publet-cli`, or the static
+verifying need publet's `pub` 0.4 to 0.10 (`cargo install --locked --git
+https://github.com/Sustenaut/publet --tag v0.10.0 publet-cli`, or the static
 `pub` each release attaches). A corpus holding objects named by sha2-384
 (`pub:sha2-384:...`), which pub 0.6 and later make, needs pub 0.6 or later
 to read: pubdoc refuses an older pub there. A key pub 0.6 or later makes is

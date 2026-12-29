@@ -192,7 +192,7 @@ a signed publet in git, its renders in storage.
   pixels.
 - **Driving pub.** pubdoc writes the publet's source and runs `pub build`
   and `pub publish <slug>` in the corpus, as pubrel does, and reads what it
-  published from `corpus.lock`. It drives pub 0.4 to 0.8, and refuses a pub
+  published from `corpus.lock`. It drives pub 0.4 to 0.10, and refuses a pub
   before 0.6 for a corpus holding objects named by sha2-384, which only
   pub 0.6 and later read.
 - **Verifying without the key.** pub checks a corpus's signatures when it
