@@ -2,7 +2,7 @@
   "claims": {
     "identity": {
       "class": "archival",
-      "content": "pubdoc 0.8.2 is released as v0.8.2 from commit 9395a6bc1bd72f8a88313753deaf03d9d35471c2.",
+      "content": "pubdoc 0.9.0 is released as v0.9.0 from commit 146504eaf05de79191df87664e304440e6e20fef.",
       "data": {
         "columns": [
           {
@@ -27,25 +27,25 @@
         "rows": [
           [
             "pubdoc",
-            "0.8.2",
+            "0.9.0",
             "",
             "",
-            "v0.8.2",
-            "9395a6bc1bd72f8a88313753deaf03d9d35471c2"
+            "v0.9.0",
+            "146504eaf05de79191df87664e304440e6e20fef"
           ]
         ]
       },
-      "scope": "the published release v0.8.2 of pubdoc",
+      "scope": "the published release v0.9.0 of pubdoc",
       "sources": [
         {
           "ref": "pubdoc",
-          "revision": "9395a6bc1bd72f8a88313753deaf03d9d35471c2"
+          "revision": "146504eaf05de79191df87664e304440e6e20fef"
         }
       ]
     },
     "release": {
       "class": "archival",
-      "content": "pubdoc 0.8.2 was released on 2026-12-22 from commit 9395a6bc1bd72f8a88313753deaf03d9d35471c2 with these changes.",
+      "content": "pubdoc 0.9.0 was released on 2026-12-29 from commit 146504eaf05de79191df87664e304440e6e20fef with these changes.",
       "data": {
         "columns": [
           {
@@ -57,24 +57,94 @@
         ],
         "rows": [
           [
-            "fixed",
-            "pubdoc reads corpora holding objects named by sha2-384, which publet's pub 0.6 and later make (release corpora gain sha2-384 attestation objects): it drives pub 0.4 to 0.8, refuses a pub before 0.6 for a corpus holding a sha2-384 object, takes a corpus key named pub:sha2-256: or pub:sha2-384: (an ML-DSA-87 key pub 0.6 and later make) from pub and in corpus.key, and its install hint names publet v0.8.0"
+            "changed",
+            "pubdoc drives publet's pub 0.9 and 0.10 too (it drove 0.4 to 0.8), and its install hint names publet v0.10.0. Nothing pubdoc runs changed for it: pub build's new need for a source's created is met by the created pubdoc writes, and verify's pub corpus status reads a docs corpus as before"
           ]
         ]
       },
       "depends": [
         "#identity"
       ],
-      "scope": "the published release v0.8.2 of pubdoc",
+      "scope": "the published release v0.9.0 of pubdoc",
       "sources": [
         {
           "ref": "pubdoc",
-          "revision": "9395a6bc1bd72f8a88313753deaf03d9d35471c2"
+          "revision": "146504eaf05de79191df87664e304440e6e20fef"
+        }
+      ]
+    },
+    "security": {
+      "class": "archival",
+      "content": "pubdoc 0.9.0 passed these security checks before release on 2026-12-29.",
+      "data": {
+        "columns": [
+          {
+            "name": "kind"
+          },
+          {
+            "name": "name"
+          },
+          {
+            "name": "command"
+          },
+          {
+            "name": "tool"
+          },
+          {
+            "name": "result"
+          }
+        ],
+        "rows": [
+          [
+            "approval",
+            "approved_by",
+            "",
+            "",
+            "schryer"
+          ],
+          [
+            "approval",
+            "approval",
+            "",
+            "",
+            "https://github.com/Sustenaut/release-controlplane/actions/runs/52465822656"
+          ],
+          [
+            "approval",
+            "approved_plan",
+            "",
+            "",
+            "2e83a586899871762bf113544b90bdfd41ad140ae1e197fb21dcfacd8d5b29e4"
+          ],
+          [
+            "approval",
+            "approved_sha",
+            "",
+            "",
+            "146504eaf05de79191df87664e304440e6e20fef"
+          ],
+          [
+            "approval",
+            "cut_sha",
+            "",
+            "",
+            "146504eaf05de79191df87664e304440e6e20fef"
+          ]
+        ]
+      },
+      "depends": [
+        "#identity"
+      ],
+      "scope": "the published release v0.9.0 of pubdoc",
+      "sources": [
+        {
+          "ref": "pubdoc",
+          "revision": "146504eaf05de79191df87664e304440e6e20fef"
         }
       ]
     }
   },
-  "created": "2026-12-22T00:00:00Z",
+  "created": "2026-12-29T00:00:00Z",
   "sections": [
     {
       "heading": "Identity",
@@ -89,6 +159,14 @@
       "items": [
         {
           "ref": "#release"
+        }
+      ]
+    },
+    {
+      "heading": "Security",
+      "items": [
+        {
+          "ref": "#security"
         }
       ]
     }
