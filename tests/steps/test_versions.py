@@ -226,6 +226,61 @@ def tamper(repo, path):
             f.write(b" ")
 
 
+def locked_rows(repo):
+    return json.loads((repo / "corpus/corpus.lock").read_text())
+
+
+def object_file(repo, what):
+    """The file of the corpus's only `what`: its publet, a claim, or a claim's signature."""
+    claim = re.fullmatch(r"(?:(\w+) claim|publet)( signature)?", what)
+    rows = {r["slug"]: r["cid"] for r in locked_rows(repo)["publets"]}
+    cid = next(c for s, c in rows.items() if s.partition("#")[2] == (claim[1] or ""))
+    objects = repo / "corpus/objects"
+    if claim[2]:
+        return next(p for p in objects.glob("*.cbor")
+                    if json.loads(p.read_bytes()).get("body", {}).get("target") == cid)
+    return objects / f"{cid.replace(':', '_')}.cbor"
+
+
+@given(parsers.re(r"the corpus's (?P<what>.+) has a byte more"), target_fixture="touched")
+def tamper_one(repo, what):
+    path = object_file(repo, what)
+    path.write_bytes(path.read_bytes() + b" ")
+    return path
+
+
+@given(parsers.re(r"the corpus's (?P<what>.+) is gone"), target_fixture="touched")
+def remove_one(repo, what):
+    path = object_file(repo, what)
+    path.unlink()
+    return path
+
+
+@then("stderr names that object")
+def names_object(result, touched):
+    assert touched.stem.replace("_", ":") in result.err.decode(), result
+
+
+@given("pub publishes the claims unsigned")
+def unsigned_claims(env):
+    env["PUBDOC_TEST_PUB_UNSIGNED"] = "1"
+
+
+@given(parsers.parse('corpus.lock says the "{claim}" claim is "{cid}"'))
+def relock(repo, claim, cid):
+    lock = locked_rows(repo)
+    next(r for r in lock["publets"] if r["slug"].endswith(f"#{claim}"))["cid"] = cid
+    (repo / "corpus/corpus.lock").write_text(json.dumps(lock))
+
+
+@given(parsers.parse('corpus.lock swaps the "{claim}" claims of its two publets'))
+def swap_rows(repo, claim):
+    lock = locked_rows(repo)
+    one, two = (r for r in lock["publets"] if r["slug"].endswith(f"#{claim}"))
+    one["cid"], two["cid"] = two["cid"], one["cid"]
+    (repo / "corpus/corpus.lock").write_text(json.dumps(lock))
+
+
 @given(parsers.re(r'pubdoc (?P<args>(?:"[^"]*" ?)+?) has run$'))
 def pubdoc_ran(repo, run, env, args):
     argv = args.strip().strip('"').split('" "')

@@ -14,8 +14,8 @@ Feature: pubdoc builds every variant and layout of a doc
   Scenario: build makes every variant x layout of a doc
     When I run pubdoc "build" "job-applications/acme"
     Then it succeeds
-    And npx was run in "job-applications/acme/build/src/acme.letter" with "--yes curvenote@0.17.2 build --typst"
-    And npx was run in "job-applications/acme/build/src/shared.base-cv.cv.research" with "--yes curvenote@0.17.2 build --typst"
+    And npx was run in "job-applications/acme/build/src/acme.letter" with "--yes --before=2026-12-21T23:59:59Z curvenote@0.17.2 build --typst"
+    And npx was run in "job-applications/acme/build/src/shared.base-cv.cv.research" with "--yes --before=2026-12-21T23:59:59Z curvenote@0.17.2 build --typst"
     And typst compiled "job-applications/acme/build/engineering/letter-pdf/main.typ" to "job-applications/acme/build/engineering/letter-pdf.pdf"
     And typst compiled "job-applications/acme/build/engineering/cv-pdf/main.typ" to "job-applications/acme/build/engineering/cv-pdf.pdf"
     And typst compiled "job-applications/acme/build/research/letter-pdf/main.typ" to "job-applications/acme/build/research/letter-pdf.pdf"
@@ -174,7 +174,7 @@ Feature: pubdoc builds every variant and layout of a doc
   Scenario: open serves a live Curvenote site of a doc's staged parts
     When I run pubdoc "open" "job-applications/acme" "--port" "3000"
     Then it succeeds
-    And npx was run in "job-applications/acme/build/site" with "--yes curvenote@0.17.2 start --port 3000"
+    And npx was run in "job-applications/acme/build/site" with "--yes --before=2026-12-21T23:59:59Z curvenote@0.17.2 start --port 3000"
     And "job-applications/acme/build/site/myst.yml" contains "file: shared/base-cv/cv.research.md"
     And "job-applications/acme/build/site/myst.yml" contains "file: acme/letter.md"
 

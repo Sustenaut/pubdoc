@@ -105,19 +105,19 @@ Feature: Approving a doc makes a signed version, its renders in storage
     Then the exit code is 1
     And stderr mentions "no corpus at elsewhere"
 
-  Scenario Outline: approve needs publet's pub 0.4 to 0.10
+  Scenario Outline: approve needs publet's pub 0.6 to 0.10
     Given pub says it is "<first line>"
     When I run pubdoc "approve" "job-applications/globex"
     Then the exit code is 1
-    And stderr mentions "pubdoc drives pub 0.4 to 0.10"
+    And stderr mentions "pubdoc drives pub 0.6 to 0.10"
 
     Examples:
       | first line |
-      | pub 0.3.0  |
+      | pub 0.5.1  |
       | pub 1.0.0  |
 
-  Scenario: approve drives pub 0.5 too
-    Given pub says it is "pub 0.5.0"
+  Scenario: approve drives pub 0.6 too
+    Given pub says it is "pub 0.6.0"
     When I run pubdoc "approve" "job-applications/globex"
     Then it succeeds
 
@@ -147,14 +147,6 @@ Feature: Approving a doc makes a signed version, its renders in storage
     Given pub says it is "pub 0.8.0+unreleased.v0.8.0-3-g4d785e8"
     When I run pubdoc "approve" "job-applications/globex"
     Then it succeeds
-
-  Scenario: A pub before 0.6 cannot verify a corpus holding sha2-384 objects
-    Given pub says it is "pub 0.8.0"
-    And pubdoc "approve" "job-applications/acme" has run
-    And pub says it is "pub 0.5.0"
-    When I run pubdoc "verify"
-    Then the exit code is 1
-    And stderr mentions "holds objects named by sha2-384, which pub reads from 0.6 on"
 
   Scenario: versions lists a doc's versions, newest first
     Given pubdoc "approve" "job-applications/globex" has run
@@ -204,6 +196,50 @@ Feature: Approving a doc makes a signed version, its renders in storage
     Then the exit code is 1
     And stderr mentions "does not hash to its name"
 
+  Scenario Outline: verify names the signed object that changed: <object>
+    Given pubdoc "approve" "job-applications/globex" has run
+    And the corpus's <object> has a byte more
+    When I run pubdoc "verify"
+    Then the exit code is 1
+    And stderr names that object
+    And stderr mentions "does not hash to its name"
+
+    Examples:
+      | object                  |
+      | publet                  |
+      | sources claim           |
+      | sources claim signature |
+
+  Scenario: verify finds a signed object that is gone
+    Given pubdoc "approve" "job-applications/globex" has run
+    And the corpus's sources claim signature is gone
+    When I run pubdoc "verify"
+    Then the exit code is 1
+    And stderr names that object
+    And stderr mentions "is in a signed generation and not in its objects"
+
+  Scenario: verify finds a claim its author never signed
+    Given pub publishes the claims unsigned
+    And pubdoc "approve" "job-applications/globex" has run
+    When I run pubdoc "verify"
+    Then the exit code is 1
+    And stderr mentions "does not hold: pub says it is missing"
+
+  Scenario: verify finds a corpus.lock row naming an object no generation holds
+    Given pubdoc "approve" "job-applications/globex" has run
+    And corpus.lock says the "sources" claim is "pub:sha2-384:aaaa"
+    When I run pubdoc "verify"
+    Then the exit code is 1
+    And stderr mentions "#sources is pub:sha2-384:aaaa, which no signed generation holds"
+
+  Scenario: verify finds a corpus.lock row naming another publet's claim
+    Given pubdoc "approve" "job-applications/acme" has run
+    And corpus.lock swaps the "sources" claims of its two publets
+    When I run pubdoc "verify"
+    Then the exit code is 1
+    And stderr mentions "which the publet"
+    And stderr mentions "does not name"
+
   Scenario: verify --remote finds a render storage no longer holds as recorded
     Given pubdoc "approve" "job-applications/globex" has run
     And storage serves other bytes for "cv-pdf" of "job-applications/globex"
@@ -239,7 +275,7 @@ Feature: Approving a doc makes a signed version, its renders in storage
     And everything is committed
     When I run pubdoc "verify"
     Then it succeeds
-    And it prints "note: corpus is signed by pub:sha2-256:"
+    And it prints "note: corpus is signed by pub:sha2-384:"
 
   Scenario Outline: The storage token goes only to the project's tenant: <case>
     Given pubdoc "approve" "job-applications/globex" has run

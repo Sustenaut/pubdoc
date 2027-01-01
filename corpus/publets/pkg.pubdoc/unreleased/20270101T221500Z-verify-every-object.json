@@ -1,0 +1,1 @@
+{"category": "security", "change": "`pubdoc verify` checks every object of the corpus. Each must hash to its name, each object a signed generation added must be there, each publet and claim must carry its author's signature, and each `corpus.lock` row must name an object a generation holds and its publet names. Before, a changed claim, signature or `corpus.lock` row could pass"}

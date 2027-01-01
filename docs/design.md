@@ -111,8 +111,8 @@ problems. Then, in `<doc>/build/`:
    since the template's support files land beside its Typst: a layout
    named `lapreprint` writing `lapreprint.typ` beside the template's own
    `lapreprint.typ` replaced it and imported itself ("cyclic import");
-4. runs the pinned Curvenote (`npx --yes curvenote@<pinned> build
-   --typst`) in `src/`, then `typst compile` on each export into
+4. runs the pinned Curvenote (`npx --yes --before=<date>
+   curvenote@<pinned> build --typst`) in `src/`, then `typst compile` on each export into
    `<variant>/<layout>.pdf`;
 5. runs each exporter layout: `linkedin` runs `linkedin-text.mjs` on the
    staged part, in the doc's directory, into `<variant>/<layout>.txt`.
@@ -190,16 +190,30 @@ a signed publet in git, its renders in storage.
   over the project's, not because of any pubdoc code. With both, the killer-whale fact-check (both layouts) and the
   EHAAL plan rebuild as the PDFs approved in September, pages, text and
   pixels.
+- **A dated Curvenote.** Curvenote ships no lock of the packages under it,
+  so npx took the newest of each on every clean machine: a package published
+  a minute earlier failed a build, and the same commit built with different
+  code on different days. `npx --before` takes each as it was at
+  `CURVENOTE_BEFORE`, a date in the code beside the version. A lock file
+  would also hold each package's hash, but it would put some 1,100 packages,
+  with advisories that have no fix Curvenote accepts, in this repository's
+  scans. npx reuses a Curvenote it has already cached, whatever the date.
 - **Driving pub.** pubdoc writes the publet's source and runs `pub build`
   and `pub publish <slug>` in the corpus, as pubrel does, and reads what it
-  published from `corpus.lock`. It drives pub 0.4 to 0.10, and refuses a pub
-  before 0.6 for a corpus holding objects named by sha2-384, which only
-  pub 0.6 and later read.
+  published from `corpus.lock`. It drives pub 0.6 to 0.10: an earlier pub reads
+  no object named by sha2-384, and does not say whether an object is signed.
 - **Verifying without the key.** pub checks a corpus's signatures when it
   loads it as a parent, and needs no key store for that. verify writes a
   scratch corpus naming the real one as its parent and runs `pub corpus
   status` there: every generation record must be signed by the corpus's
-  key and every object must hash to its name. It then reads each version's
+  key, or one it continues (an unsigned one counts when a later, signed one
+  follows it, since each names the one before). pub leaves the other objects unread there, so
+  pubdoc has `pub read` read each one: it must hash to its name, every
+  object a generation added must be there, and a publet or claim by the
+  corpus's keys must carry its author's signature. `corpus.lock` is not
+  signed, so each of its rows must name an object a generation added, and
+  each claim one that its publet names; which slug a publet has is checked
+  only for a doc's versions, by their `#identity`. It then reads each version's
   `#identity` and `#renders` (`pub read --dir=objects`) and compares them
   with versions.yml, and checks the corpus's key against `corpus.key`
   where the repository names one.

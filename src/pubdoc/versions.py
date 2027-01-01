@@ -19,8 +19,8 @@ objects/; the key is in its untracked .publet/, on the approver's machine.
 
 verify checks every versions.yml against the corpus's signed objects:
 `pub` verifies the corpus as the parent of a scratch corpus, which checks
-every generation record's signature and every object's hash, and each
-version's claims must state what versions.yml says.
+the chain of signed generation records; pubdoc then has `pub read` check
+every object, and each version's claims must state what versions.yml says.
 """
 
 from __future__ import annotations
@@ -33,6 +33,7 @@ import re
 import shutil
 import subprocess
 import tempfile
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -43,14 +44,16 @@ from .projects import VERSIONS, Doc, Render
 
 INDEX = "versions.yml"
 LOCK = "corpus.lock"
-PUB_SUPPORTED = ("0.4.", "0.5.", "0.6.", "0.7.", "0.8.", "0.9.", "0.10.")
-# pub 0.6 made sha2-384 the hash new objects are named by (pub:sha2-384:...) and
-# ML-DSA-87 the algorithm of new keys; an earlier pub cannot read such an object.
-PUB_READS_SHA2_384 = ("0.6.", "0.7.", "0.8.", "0.9.", "0.10.")
+# An earlier pub cannot read an object named by sha2-384, and its `pub read`
+# does not say whether an object's author signed it, which verify asks.
+PUB_SUPPORTED = ("0.6.", "0.7.", "0.8.", "0.9.", "0.10.")
 PUB_INSTALL = ("cargo install --locked --git https://github.com/Sustenaut/publet "
                "--tag v0.10.0 publet-cli")
 IDENTITY = ["doc", "variant", "version", "approved", "approved_by", "pubdoc", "commit", "rebuilt_from"]
 SOURCES = ["path", "sha256"]
+# What `pub read` says of a signature that counts; legacy is an Ed25519 one,
+# which pub counts until its cutoff.
+SIGNED = ("verified", "legacy")
 RENDERS = ["layout", "format", "sha256", "bytes", "url"]
 # A review step's claim: an automatic step's checkers as the candidate's plan says each ended,
 # a human step's decisions as the engine returned them, each with its SHA-256 (gates.py).
@@ -68,34 +71,22 @@ def pub_program() -> str:
     return os.environ.get("PUB", "pub")
 
 
-def holds_sha2_384(corpus: Path) -> bool:
-    """Whether `corpus` commits any object named by sha2-384, which only
-    pub 0.6 and later read."""
-    return any((corpus / "objects").glob("pub_sha2-384_*.cbor"))
-
-
-def require_pub(corpus: Path | None = None) -> str:
-    """The pub to run: one pubdoc drives, and, for a corpus holding objects
-    named by sha2-384, one that reads them."""
+def require_pub() -> str:
+    """The pub to run, one pubdoc drives."""
     program = shutil.which(pub_program())
     if not program:
         raise VersionError(f"no `{pub_program()}` on PATH: pubdoc signs and verifies versions with "
-                           f"publet's pub 0.4 to 0.10; install it: {PUB_INSTALL}")
+                           f"publet's pub 0.6 to 0.10; install it: {PUB_INSTALL}")
     first = subprocess.run([program, "--version"], capture_output=True, text=True).stdout.split("\n")[0]
     if not any(first.startswith(f"pub {v}") for v in PUB_SUPPORTED):
-        raise VersionError(f"pubdoc drives pub 0.4 to 0.10, and `{program} --version` says {first!r}; "
+        raise VersionError(f"pubdoc drives pub 0.6 to 0.10, and `{program} --version` says {first!r}; "
                            f"install it: {PUB_INSTALL}")
-    if (corpus and not any(first.startswith(f"pub {v}") for v in PUB_READS_SHA2_384)
-            and holds_sha2_384(corpus)):
-        raise VersionError(f"{projects.shown(corpus)} holds objects named by sha2-384, which pub reads "
-                           f"from 0.6 on, and `{program} --version` says {first!r}; install it: {PUB_INSTALL}")
     return program
 
 
-def run_pub(where: Path, *args: str, corpus: Path | None = None) -> str:
-    """pub's output for `args`, run in `where`; the pub must read `corpus`
-    (`where` itself unless named)."""
-    done = subprocess.run([require_pub(corpus or where), *args], cwd=where, capture_output=True, text=True)
+def run_pub(where: Path, *args: str) -> str:
+    """pub's output for `args`, run in `where`."""
+    done = subprocess.run([require_pub(), *args], cwd=where, capture_output=True, text=True)
     if done.returncode != 0:
         raise VersionError(f"pub {' '.join(args)} failed in {projects.shown(where)}:\n"
                            f"{done.stdout}{done.stderr}".rstrip())
@@ -114,8 +105,15 @@ def locked(corpus: Path, slug: str) -> str | None:
     return None
 
 
+def read_signed(corpus: Path, cid: str) -> tuple[dict, str]:
+    """The object `cid`, which pub refuses unless it hashes to that name, and
+    what pub says of its author's signature."""
+    shown = json.loads(run_pub(corpus, "read", "--dir=objects", "--json", cid))
+    return shown["object"], shown["signature"]
+
+
 def read_object(corpus: Path, cid: str) -> dict:
-    return json.loads(run_pub(corpus, "read", "--dir=objects", "--json", cid))["object"]
+    return read_signed(corpus, cid)[0]
 
 
 # Naming ------------------------------------------------------------------
@@ -339,7 +337,7 @@ def publish(doc: Doc, variant: str, approval: Approval, renders: list[Render],
     if not (corpus / "corpus.json").is_file():
         raise VersionError(f"no corpus at {projects.shown(corpus)}: make it with `pub corpus init` there, "
                            "and its signing key with `pub sign --generate-key --principal=human`")
-    require_pub(corpus)
+    require_pub()
     index = read_index(doc)
     before = latest(index, variant)
     number = int(before["version"]) + 1 if before else 1
@@ -408,15 +406,74 @@ def source_problems(doc: Doc, where: str, commit: str, rows: list[list]) -> list
     return found
 
 
-def verify_corpus(corpus: Path) -> None:
-    """Every generation of `corpus` signed by its key, every object its hash:
-    pub checks a parent so whenever a corpus names one, so a scratch corpus
-    naming this one as its parent has pub check it, without a key store."""
+def verify_corpus(corpus: Path) -> list[str]:
+    """Why `corpus` does not hold, if it does not.
+
+    pub checks the chain of generations (each signed by the corpus's key, or
+    one that key continues) of any corpus another names as its parent, so a
+    scratch corpus naming this one has pub check that, without a key store. It
+    leaves the other objects unread, so they are checked here."""
     with tempfile.TemporaryDirectory(prefix="pubdoc-verify-") as scratch:
         (Path(scratch) / "corpus.json").write_text(json.dumps({
             "name": "verify", "label": "verify", "bound": 67108864,
             "parents": [{"alias": "checked", "path": str(corpus)}]}), encoding="utf-8")
-        run_pub(Path(scratch), "corpus", "status", corpus=corpus)
+        run_pub(Path(scratch), "corpus", "status")
+    return object_problems(corpus)
+
+
+def object_problems(corpus: Path) -> list[str]:
+    """Every object hashes to its name, every object a generation added is
+    here, the publets and claims by a key that signed a generation carry its
+    signature, and each publet corpus.lock names is one of them, with the
+    claims corpus.lock gives it. The chain of generations is pub's to check."""
+    where = projects.shown(corpus)
+    problems: list[str] = []
+
+    def read(cid: str) -> tuple[dict, str] | None:
+        try:
+            return read_signed(corpus, cid)
+        except VersionError as e:
+            problems.append(str(e))
+            return None
+
+    names = sorted(p.stem.replace("_", ":") for p in (corpus / "objects").glob("*.cbor"))
+    with ThreadPoolExecutor() as pool:
+        held = dict(zip(names, pool.map(read, names), strict=True))
+
+    members: set[str] = set()
+    signers: set[str] = set()
+    record = lock(corpus).get("corpus", {}).get("generation", {}).get("cid")
+    while record:
+        generation = held.get(record)
+        if not generation:
+            return problems or [f"{where}: generation {record} is not in its objects"]
+        signers.add(generation[0]["author"])
+        members |= set(generation[0]["body"].get("added", []))
+        record = generation[0]["body"].get("parent")
+    problems.extend(f"{where}: {cid} is in a signed generation and not in its objects"
+                    for cid in sorted(members - set(held)))
+
+    for cid in sorted(members & set(held)):
+        if not held[cid]:
+            continue
+        obj, signature = held[cid]
+        published = obj["type"] == "doc" or obj["type"].startswith("claim.")
+        if published and obj["author"] in signers and signature not in SIGNED:
+            problems.append(f"{where}: the signature of {cid} does not hold: pub says it is {signature}")
+
+    rows = {row["slug"]: row["cid"] for row in lock(corpus).get("publets", [])}
+    for name, cid in rows.items():
+        if cid not in members:
+            problems.append(f"{where}: {LOCK} says {name} is {cid}, which no signed generation holds")
+            continue
+        publet = held.get(cid)
+        if "#" in name or not publet:
+            continue
+        named = {item.get("ref") for section in publet[0]["body"].get("sections", [])
+                 for item in section.get("items", [])}
+        problems.extend(f"{where}: {LOCK} says {claim} is {at}, which the publet {cid} does not name"
+                        for claim, at in rows.items() if claim.startswith(f"{name}#") and at not in named)
+    return problems
 
 
 def claim_rows(corpus: Path, cid: str, names: list[str]) -> list[list]:
