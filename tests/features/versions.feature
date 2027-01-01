@@ -232,6 +232,13 @@ Feature: Approving a doc makes a signed version, its renders in storage
     Then the exit code is 1
     And stderr mentions "#sources is pub:sha2-384:aaaa, which no signed generation holds"
 
+  Scenario: verify finds a false corpus.lock row in front of the real one
+    Given pubdoc "approve" "job-applications/globex" has run
+    And corpus.lock first says the "sources" claim is "pub:sha2-384:aaaa"
+    When I run pubdoc "verify"
+    Then the exit code is 1
+    And stderr mentions "#sources more than once"
+
   Scenario: verify finds a corpus.lock row naming another publet's claim
     Given pubdoc "approve" "job-applications/acme" has run
     And corpus.lock swaps the "sources" claims of its two publets

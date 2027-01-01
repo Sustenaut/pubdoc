@@ -273,6 +273,14 @@ def relock(repo, claim, cid):
     (repo / "corpus/corpus.lock").write_text(json.dumps(lock))
 
 
+@given(parsers.parse('corpus.lock first says the "{claim}" claim is "{cid}"'))
+def relock_first(repo, claim, cid):
+    lock = locked_rows(repo)
+    real = next(r for r in lock["publets"] if r["slug"].endswith(f"#{claim}"))
+    lock["publets"].insert(0, {**real, "cid": cid})
+    (repo / "corpus/corpus.lock").write_text(json.dumps(lock))
+
+
 @given(parsers.parse('corpus.lock swaps the "{claim}" claims of its two publets'))
 def swap_rows(repo, claim):
     lock = locked_rows(repo)

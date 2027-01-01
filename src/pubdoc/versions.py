@@ -33,6 +33,7 @@ import re
 import shutil
 import subprocess
 import tempfile
+from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from pathlib import Path
@@ -461,7 +462,11 @@ def object_problems(corpus: Path) -> list[str]:
         if published and obj["author"] in signers and signature not in SIGNED:
             problems.append(f"{where}: the signature of {cid} does not hold: pub says it is {signature}")
 
-    rows = {row["slug"]: row["cid"] for row in lock(corpus).get("publets", [])}
+    listed = lock(corpus).get("publets", [])
+    rows = {row["slug"]: row["cid"] for row in listed}
+    # Readers take the first row of a slug, so a second could hide a false one.
+    twice = sorted(name for name, n in Counter(row["slug"] for row in listed).items() if n > 1)
+    problems.extend(f"{where}: {LOCK} lists {name} more than once" for name in twice)
     for name, cid in rows.items():
         if cid not in members:
             problems.append(f"{where}: {LOCK} says {name} is {cid}, which no signed generation holds")
