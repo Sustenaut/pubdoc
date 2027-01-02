@@ -241,7 +241,7 @@ open its page in a browser, but only from a terminal: anywhere else they end wit
 | 2 | the command line is wrong: no such doc, variant, layout or checker, or not a date |
 | 65 | a project.yml, doc.yml or pubdoc.yml is wrong where the command needs it (`check` itself answers 1) |
 | 66 | no project, file or version there |
-| 69 | a tool is missing (typst, node, pub, poppler, review-builder), or storage or the engine refused or did not answer |
+| 69 | a tool is missing (typst, node, pub, poppler, review-builder), or storage or the engine refused or did not answer (`verify --remote` counts a render it can't read as a problem, and answers 1) |
 | 77 | a yes or a sign-in was needed, or whoever asks may not approve |
 
 Results go to stdout; what Curvenote, typst and pubsec say goes to stderr.

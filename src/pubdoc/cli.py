@@ -399,8 +399,8 @@ def review_context(typst: str, egress: str | None = None) -> review.Context:
 
 def changed(docs: list[Doc], since: str, kind: type[Failure] = UsageError) -> list[Doc]:
     """The docs a change since commit `since` touches: a file of the doc, of a
-    shared part it starts from, or its project.yml. `kind`: the failure, where
-    this clone has no such commit."""
+    shared part it starts from, or its project.yml, and not its versions/, which
+    an approval writes. `kind`: the failure, where this clone has no such commit."""
     if not docs:
         return []
     root = projects.repo_root(docs[0].project.path).resolve()
@@ -409,8 +409,9 @@ def changed(docs: list[Doc], since: str, kind: type[Failure] = UsageError) -> li
     def touches(doc: Doc) -> bool:
         places = [doc.path.resolve()] + [d.resolve() for part in doc.project.config["parts"]
                                          if (d := doc.project.shared_dir(part))]
+        made = doc.path.resolve() / VERSIONS
         return any(p == doc.project.file.resolve() or any(p.is_relative_to(place) for place in places)
-                   for p in paths)
+                   for p in paths if not p.is_relative_to(made))
     return [d for d in docs if touches(d)]
 
 
@@ -1034,6 +1035,16 @@ def approve(ctx: Context) -> int:
     return 0
 
 
+def same_as(doc: Doc, entry: dict) -> bool:
+    """Whether the doc's sources are those version `entry` was made from, as far as this clone can tell."""
+    if entry.get("rebuilt_from"):
+        return False
+    try:
+        return not changed([doc], str(entry.get("commit", "")))
+    except Stopped:  # a clone without that commit
+        return False
+
+
 def show_plan(ctx: Context, doc: Doc, conf: settings.Settings, wanted: list[str], approval: versions.Approval,
               signed_off: dict[str, tuple[dict, list]], drafts: list[str]) -> None:
     """What approve is about to do, for the person to say yes to."""
@@ -1046,8 +1057,8 @@ def show_plan(ctx: Context, doc: Doc, conf: settings.Settings, wanted: list[str]
         if v in signed_off:
             plan, decided = signed_off[v]
             line += f", the drafts {len(decided)} reviewer(s) approved as candidate {decided[0].plan_sha256[:12]}"
-        if before and before.get("commit") == approval.commit:
-            line += f" (version {before['version']} was made from this same commit)"
+        if before and not ctx.args.allow_dirty and same_as(doc, before):
+            line += f" (nothing has changed since version {before['version']})"
         ctx.print(line)
     ctx.print(f"  uploads each render to {conf.storage_url}/{conf.tenant}, for good")
     for step in doc.review():

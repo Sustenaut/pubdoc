@@ -110,6 +110,16 @@ Feature: Approving a doc on its reviewers' sign-off
     Then the exit code is 1
     And stderr mentions "has changed since the commit its candidate was made from"
 
+  Scenario: A variant approved after the first one's version is committed needs no new candidate
+    Given pubdoc "candidate" "job-applications/acme" "--yes" has run
+    And the reviewer "sub-ann" ("ann@example.org") approved gate "gate-2"
+    And the reviewer "sub-ann" ("ann@example.org") approved gate "gate-3"
+    And pubdoc "approve" "job-applications/acme" "--variant" "engineering" "--gate" "gate-2" "--gate" "gate-3" "--yes" has run
+    And everything is committed
+    When I run pubdoc "approve" "job-applications/acme" "--variant" "research" "--gate" "gate-2" "--gate" "gate-3" "--yes"
+    Then it succeeds
+    And "job-applications/acme" records version 1 of "research", approved by "schryer"
+
   Scenario: --gate for a doc approved as before is refused
     Given the repository's pubdoc.yml names no drafts tenant
     When I run pubdoc "approve" "job-applications/globex" "--gate" "gate-1" "--yes"

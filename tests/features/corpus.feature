@@ -105,6 +105,11 @@ Feature: pubdoc corpus init makes the corpus versions are signed in, once
     And "corpus/.publet" does not exist
     And "pubrules.json" does not contain "pub-signing-key-demo"
 
+  Scenario: The plan says when the key will have no backup
+    When I run pubdoc "corpus" "init" "--bitwarden-project" "11111111-2222-3333-4444-555555555555" "--backup-name" "pub-signing-key-demo" "--no-backup" "--dry-run"
+    Then it succeeds
+    And it prints "plan: the key is NOT backed up"
+
   Scenario: Without a terminal and without --yes it makes no key
     When I run pubdoc "corpus" "init" "--bitwarden-project" "11111111-2222-3333-4444-555555555555" "--backup-name" "pub-signing-key-demo"
     Then the exit code is 77

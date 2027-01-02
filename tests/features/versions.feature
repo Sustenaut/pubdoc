@@ -80,11 +80,21 @@ Feature: Approving a doc makes a signed version, its renders in storage
     And storage holds 0 files
     And nothing was built
 
-  Scenario: The plan says when the newest version was made from the same commit
+  Scenario: The plan says when nothing has changed since the newest version
     Given pubdoc "approve" "job-applications/globex" "--yes" has run
-    When I run pubdoc "approve" "job-applications/globex" "--allow-dirty" "--dry-run"
+    And everything is committed
+    When I run pubdoc "approve" "job-applications/globex" "--dry-run"
     Then it succeeds
-    And it prints "engineering: version 2 (version 1 was made from this same commit)"
+    And it prints "engineering: version 2 (nothing has changed since version 1)"
+
+  Scenario: The plan says no such thing of a doc that changed
+    Given pubdoc "approve" "job-applications/globex" "--yes" has run
+    And the file "job-applications/globex/letter.md" reads "# Changed"
+    And everything is committed
+    When I run pubdoc "approve" "job-applications/globex" "--dry-run"
+    Then it succeeds
+    And it prints "engineering: version 2"
+    And it does not print "nothing has changed"
 
   Scenario: A later variant that fails names the version already signed
     Given typst fails on "job-applications/acme/build/research/letter-pdf/main.typ"

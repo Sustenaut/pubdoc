@@ -60,6 +60,13 @@ Feature: A candidate: a doc's drafts for its reviewers, and the gates they sign 
     And it prints "job-applications/globex"
     And it does not print "job-applications/acme"
 
+  Scenario: Committing an approval makes no new candidate of the doc
+    Given the file "job-applications/globex/versions/versions.yml" reads "versions: []"
+    And everything is committed
+    When I run pubdoc "candidate" "--since" "HEAD~1" "--yes"
+    Then it succeeds
+    And it prints "no docs changed: no candidates"
+
   Scenario: Nothing changed is no candidate
     When I run pubdoc "candidate" "--since" "HEAD" "--yes"
     Then it succeeds

@@ -239,7 +239,8 @@ def plan(project: projects.Project | None, root: Path, backup_name: str | None,
         said.append(f"declare the key in {RULES} as {name}, where it is not yet")
         if backup:
             said.append(f"back up every key {RULES} declares to Bitwarden, with pubsec signing-key backup")
-    return said
+            return said
+    return [*said, f"the key is NOT backed up: lose {shown} and nothing can sign as it again"]
 
 
 def init(project: projects.Project | None, root: Path, backup_name: str | None,
