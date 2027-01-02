@@ -2,7 +2,7 @@
   "claims": {
     "identity": {
       "class": "archival",
-      "content": "pubdoc 0.9.0 is released as v0.9.0 from commit 146504eaf05de79191df87664e304440e6e20fef.",
+      "content": "pubdoc 0.10.0 is released as v0.10.0 from commit 17bade622edd62e001e5d976ae73859d0e3e3fea.",
       "data": {
         "columns": [
           {
@@ -27,25 +27,25 @@
         "rows": [
           [
             "pubdoc",
-            "0.9.0",
+            "0.10.0",
             "",
             "",
-            "v0.9.0",
-            "146504eaf05de79191df87664e304440e6e20fef"
+            "v0.10.0",
+            "17bade622edd62e001e5d976ae73859d0e3e3fea"
           ]
         ]
       },
-      "scope": "the published release v0.9.0 of pubdoc",
+      "scope": "the published release v0.10.0 of pubdoc",
       "sources": [
         {
           "ref": "pubdoc",
-          "revision": "146504eaf05de79191df87664e304440e6e20fef"
+          "revision": "17bade622edd62e001e5d976ae73859d0e3e3fea"
         }
       ]
     },
     "release": {
       "class": "archival",
-      "content": "pubdoc 0.9.0 was released on 2026-12-29 from commit 146504eaf05de79191df87664e304440e6e20fef with these changes.",
+      "content": "pubdoc 0.10.0 was released on 2027-01-02 from commit 17bade622edd62e001e5d976ae73859d0e3e3fea with these changes.",
       "data": {
         "columns": [
           {
@@ -57,25 +57,33 @@
         ],
         "rows": [
           [
+            "security",
+            "`pubdoc verify` checks every object of the corpus. Each must hash to its name, each object a signed generation added must be there, each publet and claim must carry its author's signature, and each `corpus.lock` row must name an object a generation holds and its publet names. Before, a changed claim, signature or `corpus.lock` row could pass"
+          ],
+          [
             "changed",
-            "pubdoc drives publet's pub 0.9 and 0.10 too (it drove 0.4 to 0.8), and its install hint names publet v0.10.0. Nothing pubdoc runs changed for it: pub build's new need for a source's created is met by the created pubdoc writes, and verify's pub corpus status reads a docs corpus as before"
+            "Curvenote's own packages are installed as they were at the end of 2026-12-21 (`npx --before`), no longer the newest at each build. A package published minutes earlier can't fail a build or run in it, and a clean machine builds with the same code every day"
+          ],
+          [
+            "removed",
+            "pubdoc no longer drives publet's pub 0.4 and 0.5: signing and verifying need pub 0.6 to 0.10, which say whether an object is signed"
           ]
         ]
       },
       "depends": [
         "#identity"
       ],
-      "scope": "the published release v0.9.0 of pubdoc",
+      "scope": "the published release v0.10.0 of pubdoc",
       "sources": [
         {
           "ref": "pubdoc",
-          "revision": "146504eaf05de79191df87664e304440e6e20fef"
+          "revision": "17bade622edd62e001e5d976ae73859d0e3e3fea"
         }
       ]
     },
     "security": {
       "class": "archival",
-      "content": "pubdoc 0.9.0 passed these security checks before release on 2026-12-29.",
+      "content": "pubdoc 0.10.0 passed these security checks before release on 2027-01-02.",
       "data": {
         "columns": [
           {
@@ -107,44 +115,44 @@
             "approval",
             "",
             "",
-            "https://github.com/Sustenaut/release-controlplane/actions/runs/52465822656"
+            "https://github.com/Sustenaut/release-controlplane/actions/runs/53255385816"
           ],
           [
             "approval",
             "approved_plan",
             "",
             "",
-            "2e83a586899871762bf113544b90bdfd41ad140ae1e197fb21dcfacd8d5b29e4"
+            "19ae1c5599e20106902910629496df4e346127e6dc38b287c062e9936a4e389b"
           ],
           [
             "approval",
             "approved_sha",
             "",
             "",
-            "146504eaf05de79191df87664e304440e6e20fef"
+            "17bade622edd62e001e5d976ae73859d0e3e3fea"
           ],
           [
             "approval",
             "cut_sha",
             "",
             "",
-            "146504eaf05de79191df87664e304440e6e20fef"
+            "17bade622edd62e001e5d976ae73859d0e3e3fea"
           ]
         ]
       },
       "depends": [
         "#identity"
       ],
-      "scope": "the published release v0.9.0 of pubdoc",
+      "scope": "the published release v0.10.0 of pubdoc",
       "sources": [
         {
           "ref": "pubdoc",
-          "revision": "146504eaf05de79191df87664e304440e6e20fef"
+          "revision": "17bade622edd62e001e5d976ae73859d0e3e3fea"
         }
       ]
     }
   },
-  "created": "2026-12-29T00:00:00Z",
+  "created": "2027-01-02T00:00:00Z",
   "sections": [
     {
       "heading": "Identity",
