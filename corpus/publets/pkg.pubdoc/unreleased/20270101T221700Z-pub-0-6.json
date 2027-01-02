@@ -1,1 +1,0 @@
-{"category": "removed", "change": "pubdoc no longer drives publet's pub 0.4 and 0.5: signing and verifying need pub 0.6 to 0.10, which say whether an object is signed"}

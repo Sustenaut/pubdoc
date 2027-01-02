@@ -1,1 +1,0 @@
-{"category": "changed", "change": "Curvenote's own packages are installed as they were at the end of 2026-12-21 (`npx --before`), no longer the newest at each build. A package published minutes earlier can't fail a build or run in it, and a clean machine builds with the same code every day"}
