@@ -1,4 +1,0 @@
-{
-  "category": "fixed",
-  "change": "a committed approval no longer counts as a change to its doc: a doc's other variants can still be approved on the same candidate, and main makes no new candidate of it"
-}

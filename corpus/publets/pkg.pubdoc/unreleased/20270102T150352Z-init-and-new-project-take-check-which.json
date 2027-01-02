@@ -1,4 +1,0 @@
-{
-  "category": "added",
-  "change": "init and new-project take `--check`, which writes nothing and ends with 1 when they would"
-}

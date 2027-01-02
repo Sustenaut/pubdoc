@@ -1,4 +1,0 @@
-{
-  "category": "changed",
-  "change": "approve takes every token it needs before it builds, and its plan lists the drafts it will delete"
-}
