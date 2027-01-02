@@ -22,7 +22,8 @@ Releases are cut only from `main`, with pubrel. A fix is released as the next ve
 
 pubdoc refuses a signed document or claim that the configured key didn't sign, and
 refuses a fetched draft or render whose SHA-256 isn't the one expected. Approval
-refuses uncommitted changes in the project and the corpus. Where the repository
+refuses uncommitted changes in the project and the corpus, unless it is given
+`--allow-dirty`. Where the repository
 names a drafts tenant (`storage.drafts`), a document that needs a reviewer is
 approved only on a sign-off for exactly the bytes the reviewer opened.
 
