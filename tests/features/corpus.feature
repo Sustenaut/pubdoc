@@ -26,7 +26,7 @@ Feature: pubdoc corpus init makes the corpus versions are signed in, once
     And it prints "backed up as pub-signing-key-demo"
     And "corpus/corpus.json" exists
     And "corpus/.publet/signing.key" exists
-    And "pubdoc.yml" contains "corpus: {path: corpus, key: pub:sha2-256:"
+    And "pubdoc.yml" contains "corpus: {path: corpus, key: pub:sha2-384:"
     And "pubrules.json" contains "pub-signing-key-demo"
     And ".gitignore" contains "/corpus/.publet/"
     And pubsec was asked to "signing-key backup"
@@ -40,8 +40,7 @@ Feature: pubdoc corpus init makes the corpus versions are signed in, once
     And it prints "backed up as pub-signing-key-demo"
     And the trusted key is the one remembered
 
-  Scenario: pub 0.8 makes an ML-DSA-87 key, named by sha2-384, and it is trusted
-    Given pub says it is "pub 0.8.0"
+  Scenario: pub makes an ML-DSA-87 key, named by sha2-384, and it is trusted
     When I run pubdoc "corpus" "init" "--bitwarden-project" "11111111-2222-3333-4444-555555555555" "--backup-name" "pub-signing-key-demo"
     Then it succeeds
     And it prints "made its key pub:sha2-384:"
@@ -102,7 +101,7 @@ Feature: pubdoc corpus init makes the corpus versions are signed in, once
     When I run pubdoc "corpus" "init" "job-applications" "--bitwarden-project" "11111111-2222-3333-4444-555555555555" "--backup-name" "pub-signing-key-applications"
     Then it succeeds
     And "job-applications/corpus/.publet/signing.key" exists
-    And "job-applications/project.yml" contains "corpus: {path: corpus, key: pub:sha2-256:"
+    And "job-applications/project.yml" contains "corpus: {path: corpus, key: pub:sha2-384:"
     And ".gitignore" contains "/job-applications/corpus/.publet/"
     And "pubrules.json" contains "job-applications/corpus/.publet/signing.key"
 

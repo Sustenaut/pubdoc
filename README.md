@@ -23,7 +23,8 @@ MyST and Typst behaviour it works around.
 ## Requirements
 
 - [uv](https://docs.astral.sh/uv/), which runs pubdoc's wheel.
-- Node.js, for `npx`, which fetches the pinned Curvenote version.
+- Node.js, for `npx`, which fetches the pinned Curvenote version, and the
+  packages under it as they were on a pinned date.
 - A `typst` binary on `PATH`, or a build at `~/git/typst/target/release/typst`.
   pubdoc stops with install instructions if it finds neither.
 - review-builder, for `preview` and the Accept button:
@@ -362,8 +363,9 @@ objects and an index:
   size and address of each render).
 - `pubdoc versions` lists them; `pubdoc fetch` downloads a render and
   refuses it unless its SHA-256 is the recorded one.
-- `pubdoc verify` has `pub` check the corpus (every generation signed by
-  its key, every object its hash), checks each versions.yml says what its
+- `pubdoc verify` has `pub` check the corpus (every generation, publet and
+  claim signed by its key, every object its hash, and every `corpus.lock`
+  row an object a generation holds), checks each versions.yml says what its
   signed claims say, and, with `--remote`, that storage still holds every
   render with its checksum. Run it in CI.
 - `pubdoc compare a.pdf b.pdf` says whether two PDFs are the same
@@ -389,11 +391,9 @@ which pubdoc refreshes itself. The first time, and a day after signing in,
 it opens the team sign-in in a browser. Your account needs the tenant's
 storage role (for documents, `storage-documents`). `$GITHUB_TOKEN` goes once
 storage stops taking GitHub tokens. Signing and
-verifying need publet's `pub` 0.4 to 0.10 (`cargo install --locked --git
+verifying need publet's `pub` 0.6 to 0.10 (`cargo install --locked --git
 https://github.com/Sustenaut/publet --tag v0.10.0 publet-cli`, or the static
-`pub` each release attaches). A corpus holding objects named by sha2-384
-(`pub:sha2-384:...`), which pub 0.6 and later make, needs pub 0.6 or later
-to read: pubdoc refuses an older pub there. A key pub 0.6 or later makes is
+`pub` each release attaches). A key pub 0.6 or later makes is
 ML-DSA-87, named by sha2-384; one made earlier stays Ed25519, named by
 sha2-256, and `corpus.key` takes either. Comparing
 needs poppler.

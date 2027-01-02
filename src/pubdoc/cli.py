@@ -31,6 +31,11 @@ from . import compare, corpus, projects, registry, review, settings, storage, ve
 from .projects import BUILD, VERSIONS, Doc, Problem, Project, Render
 
 CURVENOTE_VERSION = "0.17.2"
+# Curvenote pins none of the ~1,100 packages under it, so npm takes each one's
+# newest version as of this instant, not one published minutes before a build.
+# Move it with CURVENOTE_VERSION, or for a security fix below it, to a day at
+# least three days past, as the fleet waits for any new package.
+CURVENOTE_BEFORE = "2026-12-21T23:59:59Z"
 LAUNCHER = "pubdoc"
 # The distribution: PyPI's "pubdoc" is another project, so pubdoc's is
 # pubdocrules. The package, the command and the repository stay pubdoc.
@@ -122,7 +127,7 @@ def install_plugins(target: Path) -> Path:
 
 def curvenote(*args: str) -> list[str]:
     return [need("npx", "install Node.js (https://nodejs.org)"), "--yes",
-            f"curvenote@{CURVENOTE_VERSION}", *args]
+            f"--before={CURVENOTE_BEFORE}", f"curvenote@{CURVENOTE_VERSION}", *args]
 
 
 # Projects and docs -------------------------------------------------------
@@ -867,8 +872,9 @@ def cmd_verify(args: argparse.Namespace) -> int:
             corpus = settings.of(project).corpus
             try:
                 if corpus not in corpora:
-                    versions.verify_corpus(corpus)
+                    found = versions.verify_corpus(corpus)
                     corpora.add(corpus)
+                    problems.extend(found)
                 problems.extend(versions.verify_doc(doc, args.remote))
             except versions.VersionError as e:
                 problems.append(f"{doc.label}: {e}")

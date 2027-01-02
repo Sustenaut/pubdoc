@@ -3,11 +3,12 @@ file routes, and poppler's pdfinfo, pdftotext and pdftoppm.
 
 The `pub` stand-in keeps a corpus the way pub does, as far as pubdoc sees
 it: publish writes each claim of a publet's source as an object named by
-its SHA-256 (SHA-384 when it says it is pub 0.6 or later), records them in corpus.lock with the corpus's key, and signs
-the generation (here, a digest of its members under the key); corpus
-status, run with the corpus as a parent, checks every object's hash, by
-the algorithm its name gives, and that signature; read prints an object. It refuses to publish without
-.publet/signing.key, as pub does.
+its SHA-384, and a doc naming them, each with a sig object (here, a digest
+of its target under the key), records them in corpus.lock with the corpus's
+key, and signs a generation listing what it added. corpus status, run with
+the corpus as a parent, checks the generations alone, as pub does; read
+refuses an object that does not hash to its name, and says whether its
+author signed it. publish refuses without .publet/signing.key, as pub does.
 """
 
 from __future__ import annotations
@@ -27,15 +28,11 @@ from pathlib import Path
 with open(os.environ["PUBDOC_TEST_LOG"], "a") as log:
     log.write(f"pub|{os.getcwd()}|{' '.join(sys.argv[1:])}\n")
 
-VERSION = os.environ.get("PUBDOC_TEST_PUB_VERSION", "pub 0.4.0")
-MAJOR, MINOR = (int(n) for n in VERSION.split()[-1].split("+")[0].split(".")[:2])
-# As pub 0.6 and later do, a newer pub names new objects by sha2-384 (and
-# makes ML-DSA-87 keys); an earlier one by sha2-256.
-NEW_ALG = "sha2-384" if (MAJOR, MINOR) >= (0, 6) else "sha2-256"
+VERSION = os.environ.get("PUBDOC_TEST_PUB_VERSION", "pub 0.10.0")
 HASHES = {"sha2-256": hashlib.sha256, "sha2-384": hashlib.sha384}
 
 def cid(data, alg=None):
-    alg = alg or NEW_ALG
+    alg = alg or "sha2-384"
     return f"pub:{alg}:" + base64.b32encode(HASHES[alg](data).digest()).decode().lower().rstrip("=")
 
 def alg_of(name):
@@ -43,10 +40,7 @@ def alg_of(name):
     return name.replace("_", ":").split(":")[1]
 
 def holds(name, data):
-    """Whether `data` hashes to `name`, by the algorithm the name gives; a pub
-    before 0.6 cannot read a sha2-384 one."""
-    if alg_of(name) not in HASHES or (alg_of(name) == "sha2-384" and NEW_ALG == "sha2-256"):
-        sys.exit(f"cannot read {name}: unknown hash {alg_of(name)}")
+    """Whether `data` hashes to `name`, by the algorithm the name gives."""
     return file_of(cid(data, alg_of(name))) == file_of(name.replace("_", ":").removesuffix(".cbor"))
 
 def key_object(secret):
@@ -62,8 +56,27 @@ def key_of(secret):
 def file_of(c):
     return c.replace(":", "_") + ".cbor"
 
-def signature(key, members):
-    return hashlib.sha256((key + "".join(sorted(members))).encode()).hexdigest()
+def signature(key, target):
+    return hashlib.sha256((key + target).encode()).hexdigest()
+
+def load(objects, c):
+    path = objects / file_of(c)
+    if not path.is_file():
+        sys.exit(f"not in {objects}: {c}")
+    data = path.read_bytes()
+    if not holds(c, data):
+        sys.exit(f"{path} does not hash to its name")
+    return json.loads(data)
+
+def status(objects, c, obj):
+    """Whether `obj`'s author signed it, as `pub read` says it."""
+    if obj["type"] in ("sig", "key"):
+        return "not-applicable"
+    values = [s["body"]["value"] for s in (json.loads(p.read_bytes()) for p in objects.glob("*.cbor"))
+              if s["type"] == "sig" and s["body"]["target"] == c and s["author"] == obj["author"]]
+    if not values:
+        return "missing"
+    return "verified" if signature(obj["author"], c) in values else "invalid"
 
 args = sys.argv[1:]
 here = Path.cwd()
@@ -83,7 +96,7 @@ elif args[:2] == ["sign", "--generate-key"]:
     key = here / ".publet" / "signing.key"
     if key.exists():
         sys.exit(f"{key} already exists")
-    key.write_text(("mldsa87:" if NEW_ALG == "sha2-384" else "") + os.urandom(32).hex() + "\n")
+    key.write_text("mldsa87:" + os.urandom(32).hex() + "\n")
     set_author(key_of(key.read_bytes()))
     print(f"key      {key_of(key.read_bytes())}")
 elif args[:2] == ["sign", "--restore-key"]:
@@ -114,42 +127,45 @@ elif args[:1] == ["publish"]:
     lock = json.loads(lock_path.read_text()) if lock_path.is_file() else {"corpus": {"key": key}, "publets": []}
     slug = args[1]
     source = json.loads((here / "publets" / slug / "publet.json").read_text())
-    (here / "objects").mkdir(exist_ok=True)
+    objects = here / "objects"
+    objects.mkdir(exist_ok=True)
+    added = []
+
+    def write(kind, body, signed=True):
+        data = json.dumps({"author": key, "body": body, "type": kind}, sort_keys=True).encode()
+        (objects / file_of(cid(data))).write_bytes(data)
+        added.append(cid(data))
+        if signed and not (kind.startswith("claim.") and os.environ.get("PUBDOC_TEST_PUB_UNSIGNED")):
+            write("sig", {"target": cid(data), "value": signature(key, cid(data))}, signed=False)
+        return cid(data)
+
     # As pub does at a corpus's first publish: its key object is committed.
-    (here / "objects" / file_of(key)).write_bytes(key_object(key_file.read_bytes()))
+    (objects / file_of(key)).write_bytes(key_object(key_file.read_bytes()))
     rows = [r for r in lock["publets"] if r["slug"].split("#")[0] != slug]
-    for name, claim in source["claims"].items():
-        data = json.dumps({"author": key, "body": claim, "type": "claim.prose"}, sort_keys=True).encode()
-        (here / "objects" / file_of(cid(data))).write_bytes(data)
-        rows.append({"slug": f"{slug}#{name}", "cid": cid(data)})
-    rows.append({"slug": slug, "tag": source["tag"], "cid": cid(json.dumps(source).encode())})
-    members = sorted(p.name for p in (here / "objects").glob("*.cbor"))
-    index = lock["corpus"].get("generation", {}).get("index", -1) + 1
-    generation = json.dumps({"members": members, "key": key, "index": index,
-                             "signature": signature(key, members)}).encode()
-    (here / "generation.json").write_bytes(generation)
-    lock["corpus"] = {"key": key, "generation": {"index": index, "cid": cid(generation)}}
+    claims = {name: write("claim.prose", claim) for name, claim in source["claims"].items()}
+    doc = write("doc", {"title": source["tag"], "sections": [{"items": [{"ref": c}]} for c in claims.values()]})
+    rows += [{"slug": f"{slug}#{name}", "cid": c} for name, c in claims.items()]
+    rows.append({"slug": slug, "tag": source["tag"], "cid": doc})
+    before = lock["corpus"].get("generation", {})
+    index = before.get("index", -1) + 1
+    generation = write("generation", {"added": list(added), "parent": before.get("cid"), "index": index})
+    lock["corpus"] = {"key": key, "generation": {"index": index, "cid": generation}}
     lock["publets"] = rows
     lock_path.write_text(json.dumps(lock, indent=2))
     print(f"published {slug}")
 elif args[:1] == ["read"]:
     target = args[-1]
-    path = here / "objects" / file_of(target)
-    if not path.is_file():
-        sys.exit(f"not in objects: {target}")
-    data = path.read_bytes()
-    if not holds(target, data):
-        sys.exit(f"{path} no longer hashes to {target}")
-    print(json.dumps({"cid": target, "mode": "dir", "object": json.loads(data)}))
+    obj = load(here / "objects", target)
+    print(json.dumps({"cid": target, "mode": None, "object": obj,
+                      "signature": status(here / "objects", target, obj)}))
 elif args[:2] == ["corpus", "status"]:
     parent = Path(json.loads((here / "corpus.json").read_text())["parents"][0]["path"])
-    generation = json.loads((parent / "generation.json").read_text())
-    for name in generation["members"]:
-        data = (parent / "objects" / name).read_bytes()
-        if not holds(name, data):
-            sys.exit(f"parent: {name} does not hash to its name")
-    if generation["signature"] != signature(generation["key"], generation["members"]):
-        sys.exit("parent: the generation's signature does not verify")
+    record = json.loads((parent / "corpus.lock").read_text())["corpus"]["generation"]["cid"]
+    while record:
+        generation = load(parent / "objects", record)
+        if status(parent / "objects", record, generation) != "verified":
+            sys.exit(f"parent: the signature of generation {record} does not verify")
+        record = generation["body"]["parent"]
     print("verify  not built yet")
 else:
     sys.exit(f"the pub stand-in does not do: {' '.join(args)}")
