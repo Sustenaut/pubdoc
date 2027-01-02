@@ -2,7 +2,7 @@
   "claims": {
     "identity": {
       "class": "archival",
-      "content": "pubdoc 0.10.0 is released as v0.10.0 from commit 17bade622edd62e001e5d976ae73859d0e3e3fea.",
+      "content": "pubdoc 0.11.0 is released as v0.11.0 from commit 8cc11837cab1c70f7ea12ed90dfa82f886a2a736.",
       "data": {
         "columns": [
           {
@@ -27,25 +27,25 @@
         "rows": [
           [
             "pubdoc",
-            "0.10.0",
+            "0.11.0",
             "",
             "",
-            "v0.10.0",
-            "17bade622edd62e001e5d976ae73859d0e3e3fea"
+            "v0.11.0",
+            "8cc11837cab1c70f7ea12ed90dfa82f886a2a736"
           ]
         ]
       },
-      "scope": "the published release v0.10.0 of pubdoc",
+      "scope": "the published release v0.11.0 of pubdoc",
       "sources": [
         {
           "ref": "pubdoc",
-          "revision": "17bade622edd62e001e5d976ae73859d0e3e3fea"
+          "revision": "8cc11837cab1c70f7ea12ed90dfa82f886a2a736"
         }
       ]
     },
     "release": {
       "class": "archival",
-      "content": "pubdoc 0.10.0 was released on 2027-01-02 from commit 17bade622edd62e001e5d976ae73859d0e3e3fea with these changes.",
+      "content": "pubdoc 0.11.0 was released on 2027-01-02 from commit 8cc11837cab1c70f7ea12ed90dfa82f886a2a736 with these changes.",
       "data": {
         "columns": [
           {
@@ -57,33 +57,57 @@
         ],
         "rows": [
           [
-            "security",
-            "`pubdoc verify` checks every object of the corpus. Each must hash to its name, each object a signed generation added must be there, each publet and claim must carry its author's signature, and each `corpus.lock` row must name an object a generation holds and its publet names. Before, a changed claim, signature or `corpus.lock` row could pass"
+            "changed",
+            "approve, corpus init and candidate show their plan and ask once; `--yes` is the yes without a terminal, so a workflow's candidate needs it, and `--dry-run` stops after the plan"
           ],
           [
             "changed",
-            "Curvenote's own packages are installed as they were at the end of 2026-12-21 (`npx --before`), no longer the newest at each build. A package published minutes earlier can't fail a build or run in it, and a clean machine builds with the same code every day"
+            "approve takes every token it needs before it builds, and its plan lists the drafts it will delete"
           ],
           [
-            "removed",
-            "pubdoc no longer drives publet's pub 0.4 and 0.5: signing and verifying need pub 0.6 to 0.10, which say whether an object is signed"
+            "fixed",
+            "corpus init stops before it makes a key when it cannot declare that key"
+          ],
+          [
+            "fixed",
+            "fetch, verify --remote and approve no longer open a sign-in page where there is no terminal: they end with 77; `approve --sign-in` opens it for preview's Accept button"
+          ],
+          [
+            "added",
+            "init and new-project take `--check`, which writes nothing and ends with 1 when they would"
+          ],
+          [
+            "changed",
+            "pubdoc runs with pubint 0.30, the version it is tested with; its users had 0.23"
+          ],
+          [
+            "changed",
+            "pubdoc's command line is built with pubcli, and needs Python 3.11: `--describe` lists each command with what it writes and who it is for, results go to stdout and what the tools say to stderr, and the exit code says what stopped it (README)"
+          ],
+          [
+            "changed",
+            "review and candidate take `--json-file FILE`, not `--json FILE`"
+          ],
+          [
+            "fixed",
+            "a committed approval no longer counts as a change to its doc: a doc's other variants can still be approved on the same candidate, and main makes no new candidate of it"
           ]
         ]
       },
       "depends": [
         "#identity"
       ],
-      "scope": "the published release v0.10.0 of pubdoc",
+      "scope": "the published release v0.11.0 of pubdoc",
       "sources": [
         {
           "ref": "pubdoc",
-          "revision": "17bade622edd62e001e5d976ae73859d0e3e3fea"
+          "revision": "8cc11837cab1c70f7ea12ed90dfa82f886a2a736"
         }
       ]
     },
     "security": {
       "class": "archival",
-      "content": "pubdoc 0.10.0 passed these security checks before release on 2027-01-02.",
+      "content": "pubdoc 0.11.0 passed these security checks before release on 2027-01-02.",
       "data": {
         "columns": [
           {
@@ -115,39 +139,39 @@
             "approval",
             "",
             "",
-            "https://github.com/Sustenaut/release-controlplane/actions/runs/53255385816"
+            "https://github.com/Sustenaut/release-controlplane/actions/runs/53321710934"
           ],
           [
             "approval",
             "approved_plan",
             "",
             "",
-            "19ae1c5599e20106902910629496df4e346127e6dc38b287c062e9936a4e389b"
+            "d015b9fd4cc40f25e0c8ccc671ba6f9e07b1baeac6d2e56027f3b0d735e471a1"
           ],
           [
             "approval",
             "approved_sha",
             "",
             "",
-            "17bade622edd62e001e5d976ae73859d0e3e3fea"
+            "8cc11837cab1c70f7ea12ed90dfa82f886a2a736"
           ],
           [
             "approval",
             "cut_sha",
             "",
             "",
-            "17bade622edd62e001e5d976ae73859d0e3e3fea"
+            "8cc11837cab1c70f7ea12ed90dfa82f886a2a736"
           ]
         ]
       },
       "depends": [
         "#identity"
       ],
-      "scope": "the published release v0.10.0 of pubdoc",
+      "scope": "the published release v0.11.0 of pubdoc",
       "sources": [
         {
           "ref": "pubdoc",
-          "revision": "17bade622edd62e001e5d976ae73859d0e3e3fea"
+          "revision": "8cc11837cab1c70f7ea12ed90dfa82f886a2a736"
         }
       ]
     }
