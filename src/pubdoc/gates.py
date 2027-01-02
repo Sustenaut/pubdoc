@@ -25,11 +25,14 @@ import urllib.request
 from dataclasses import dataclass, field
 from typing import Any
 
+from pubcli import Unavailable
+
 from . import candidate, storage
+from .errors import Stopped
 
 
-class GateError(Exception):
-    pass
+class GateError(Stopped):
+    """The reviewers' answer isn't a yes, or isn't one for these sources."""
 
 
 @dataclass
@@ -70,9 +73,9 @@ def read(engine_url: str, gate_id: str, token: str) -> Gate:
             refused = json.loads(e.read()).get("refused", "")
         except (ValueError, AttributeError):
             pass
-        raise GateError(f"the engine would not show gate {gate_id}: {e.code} {refused}".rstrip()) from None
+        raise GateError(f"the engine would not show gate {gate_id}: {e.code} {refused}".rstrip(), Unavailable) from None
     except (urllib.error.URLError, ValueError) as e:
-        raise GateError(f"the engine did not answer for gate {gate_id}: {e}") from None
+        raise GateError(f"the engine did not answer for gate {gate_id}: {e}", Unavailable) from None
     if not isinstance(body, dict) or body.get("kind") != "gate" or "plan_text" not in body:
         raise GateError(f"{gate_id} is not a gate a member of its group reads")
     return Gate(str(body.get("id", gate_id)), str(body.get("state", "")), str(body.get("group", "")),

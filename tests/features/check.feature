@@ -30,7 +30,7 @@ Feature: pubdoc check validates every document project in a repository
   Scenario: Without a project there is nothing to check
     Given the file "job-applications/project.yml" is gone
     When I run pubdoc "check" "job-applications"
-    Then the exit code is 1
+    Then the exit code is 66
     And stderr mentions "no project.yml in job-applications or below it"
 
   Scenario: In a git work tree, check finds the projects git knows of, wherever they are

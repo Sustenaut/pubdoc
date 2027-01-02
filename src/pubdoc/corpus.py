@@ -38,11 +38,16 @@ import os
 import re
 import shutil
 import subprocess
+import sys
 import tempfile
 import urllib.request
 from pathlib import Path
+from typing import Any
+
+from pubcli import BadData, Unavailable, UsageError
 
 from . import projects, settings, versions
+from .errors import Stopped
 
 PUBSEC_WHEEL = "https://github.com/Sustenaut/pubsec/releases/download/v0.3.1/pubsec-0.3.1-py3-none-any.whl"
 PUBSEC_SHA256 = "e1f5fd270a6af71821a8b41287987ae18ba3af19bb9858c2003a9301805ae967"
@@ -56,7 +61,7 @@ KEY_NAME = re.compile(r"^pub:sha2-(256|384):[a-z2-7]+$")
 LEGACY_CREATED = "2026-09-16T00:00:00Z"
 
 
-class CorpusError(Exception):
+class CorpusError(Stopped):
     pass
 
 
@@ -85,7 +90,7 @@ def inside(root: Path, file: Path) -> str:
     base = os.path.realpath(root)
     target = os.path.realpath(file)
     if not target.startswith(base + os.sep):
-        raise CorpusError(f"{file} is outside the repository at {root}; nothing written")
+        raise CorpusError(f"{file} is outside the repository at {root}; nothing written", BadData)
     return target
 
 
@@ -122,20 +127,27 @@ def write_key(root: Path, file: Path, corpus_path: str, key: str) -> None:
     _write(target, "\n".join(lines) + "\n")
 
 
-def declare(root: Path, key_path: str, name: str | None, project_id: str | None) -> str | None:
-    """The Bitwarden name pubrules.json's signing_keys gives the key at
-    `key_path`, declaring it when it is not declared yet."""
-    rules = inside(root, root / RULES)
-    if not os.path.isfile(rules):
-        return None
-    text = _read(rules)
-    config = json.loads(text)
+def declared(root: Path, key_path: str, name: str | None, project_id: str | None) -> str:
+    """The Bitwarden name pubrules.json's signing_keys gives the key at `key_path`, or `name`,
+    which it is to be declared as in the project `project_id`. It writes nothing."""
+    config = json.loads(_read(inside(root, root / RULES)))
     for entry in config.get("signing_keys") or []:
         if entry.get("path") == key_path:
             return entry["bitwarden"]["name"]
     if not (name and project_id):
         raise CorpusError(f"{RULES} does not declare {key_path} in signing_keys: give --bitwarden-project "
-                          "(the Bitwarden project's id) and --backup-name (the secret's name) to declare it")
+                          "(the Bitwarden project's id) and --backup-name (the secret's name) to declare it", UsageError)
+    return name
+
+
+def declare(root: Path, key_path: str, name: str | None, project_id: str | None) -> str:
+    """The key's Bitwarden name, declaring the key when it is not declared yet."""
+    name = declared(root, key_path, name, project_id)
+    rules = inside(root, root / RULES)
+    text = _read(rules)
+    config = json.loads(text)
+    if any(entry.get("path") == key_path for entry in config.get("signing_keys") or []):
+        return name
     entry = json.dumps({"path": key_path, "bitwarden": {"project": {"id": project_id}, "name": name}})
     if '"signing_keys": [' in text:
         text = text.replace('"signing_keys": [', f'"signing_keys": [\n    {entry},', 1)
@@ -174,25 +186,65 @@ def restore_args(corpus: Path, trusted: str | None, key_created: str | None) -> 
     return args
 
 
-def pubsec(root: Path, *args: str) -> int:
+def pubsec(root: Path, *args: str, ask: bool = True) -> int:
     """Run pubsec's pinned wheel, checked by its sha256; $PUBDOC_PUBSEC names
-    another pubsec to run instead."""
+    another pubsec to run instead. What it says goes to stderr. It asks for a Bitwarden token on
+    the terminal; that release has no --no-input, so without `ask` it gets no terminal."""
+    way: dict[str, Any] = {"cwd": root, "stdout": sys.stderr}
+    if not ask:
+        way |= {"stdin": subprocess.DEVNULL, "start_new_session": True}
     if os.environ.get("PUBDOC_PUBSEC"):
-        return subprocess.call([os.environ["PUBDOC_PUBSEC"], *args], cwd=root)
+        return subprocess.call([os.environ["PUBDOC_PUBSEC"], *args], **way)
     uvx = shutil.which("uvx")
     if not uvx:
-        raise CorpusError("pubsec runs with uv: curl -LsSf https://astral.sh/uv/install.sh | sh")
+        raise CorpusError("pubsec runs with uv: curl -LsSf https://astral.sh/uv/install.sh | sh", Unavailable)
     with tempfile.TemporaryDirectory(prefix="pubdoc-pubsec-") as scratch:
         wheel = Path(scratch) / PUBSEC_WHEEL.rsplit("/", 1)[1]
-        with urllib.request.urlopen(PUBSEC_WHEEL, timeout=120) as answer:
-            wheel.write_bytes(answer.read())
+        try:
+            with urllib.request.urlopen(PUBSEC_WHEEL, timeout=120) as answer:
+                wheel.write_bytes(answer.read())
+        except OSError as e:
+            raise CorpusError(f"pubsec's wheel was not fetched, so the key is not backed up yet: {e}", Unavailable) from None
         if hashlib.sha256(wheel.read_bytes()).hexdigest() != PUBSEC_SHA256:
             raise CorpusError(f"{wheel.name} is not the pubsec wheel pubdoc pins")
-        return subprocess.call([uvx, "--from", str(wheel), "pubsec", *args], cwd=root)
+        return subprocess.call([uvx, "--from", str(wheel), "pubsec", *args], **way)
+
+
+def never_again(root: Path, file: Path, key_file: Path, trusted: str | None) -> None:
+    """Stop where `file` already trusts a key this machine lacks: it is restored, not made anew."""
+    if trusted:
+        name = declared(root, os.path.relpath(key_file, root), None, None) if (root / RULES).is_file() else None
+        raise CorpusError(
+            f"{projects.shown(file)} trusts {trusted}, and {projects.shown(key_file)} is not on this "
+            f"machine: restore it, never make another: pubsec signing-key restore {name or '<its name>'}, "
+            "then run this again")
+
+
+def plan(project: projects.Project | None, root: Path, backup_name: str | None,
+         bitwarden_project: str | None, backup: bool) -> list[str]:
+    """What init would do, line by line, having stopped where init would before it writes."""
+    conf = settings.of(project) if project else root_settings(root)
+    corpus, file = Path(inside(root, conf.corpus)), config_file(root, project)
+    key_file = corpus / STORE / KEY_FILE
+    versions.require_pub()
+    where, shown = projects.shown(corpus), projects.shown(key_file)
+    if key_file.is_file():
+        said = [f"keep the key {shown}, and make what {where} still lacks around it"]
+    else:
+        never_again(root, file, key_file, conf.key)
+        said = [f"make the corpus {where}, where it lacks one, and its signing key {shown}",
+                f"trust that key in {projects.shown(file)}"]
+    if (root / RULES).is_file():
+        name = declared(root, os.path.relpath(key_file, root), backup_name, bitwarden_project)
+        said.append(f"declare the key in {RULES} as {name}, where it is not yet")
+        if backup:
+            said.append(f"back up every key {RULES} declares to Bitwarden, with pubsec signing-key backup")
+    return said
 
 
 def init(project: projects.Project | None, root: Path, backup_name: str | None,
-         bitwarden_project: str | None, backup: bool, key_created: str | None = None) -> list[str]:
+         bitwarden_project: str | None, backup: bool, key_created: str | None = None,
+         ask: bool = True) -> list[str]:
     """Make or complete the corpus; what was done, line by line."""
     conf = settings.of(project) if project else root_settings(root)
     # The corpus is made, and pub run in it, only inside the repository.
@@ -203,12 +255,7 @@ def init(project: projects.Project | None, root: Path, backup_name: str | None,
     done: list[str] = []
     versions.require_pub()
     if not key_file.is_file():
-        if trusted:
-            name = declare(root, key_path, None, None) if (root / RULES).is_file() else None
-            raise CorpusError(
-                f"{projects.shown(file)} trusts {trusted}, and {projects.shown(key_file)} is not on this "
-                f"machine: restore it, never make another: pubsec signing-key restore {name or '<its name>'}, "
-                "then run this again")
+        never_again(root, file, key_file, trusted)
         corpus.mkdir(parents=True, exist_ok=True)
         if not (corpus / "corpus.json").is_file():
             versions.run_pub(corpus, "corpus", "init")
@@ -233,7 +280,7 @@ def init(project: projects.Project | None, root: Path, backup_name: str | None,
             except versions.VersionError as e:
                 if "--restore-key" in str(e) and "unknown argument" in str(e):
                     raise CorpusError("rebuilding the store around a restored key needs pub 0.4.1 or later "
-                                      "(pub sign --restore-key)") from None
+                                      "(pub sign --restore-key)", Unavailable) from None
                 raise
         key = author(corpus)
         if key != before:
@@ -250,7 +297,7 @@ def init(project: projects.Project | None, root: Path, backup_name: str | None,
     if ignore(root, os.path.relpath(corpus / STORE, root)):
         done.append(f"ignored {os.path.relpath(corpus / STORE, root)}/ in .gitignore")
     if backup and name:
-        if pubsec(root, "signing-key", "backup") != 0:
+        if pubsec(root, "signing-key", "backup", ask=ask) != 0:
             raise CorpusError("pubsec signing-key backup failed; the key is not backed up yet")
         done.append(f"backed up as {name}")
     return done

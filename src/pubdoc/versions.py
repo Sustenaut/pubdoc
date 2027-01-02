@@ -39,8 +39,10 @@ from dataclasses import dataclass
 from pathlib import Path
 
 import yaml
+from pubcli import BadData, NoInput, Unavailable
 
 from . import projects, settings, storage
+from .errors import Stopped
 from .projects import VERSIONS, Doc, Render
 
 INDEX = "versions.yml"
@@ -62,7 +64,7 @@ REVIEW_CHECKS = ["checker", "version", "result"]
 REVIEW_DECISIONS = ["gate", "plan_sha256", "decision", "subject", "email", "group", "decided_at", "decision_sha256"]
 
 
-class VersionError(Exception):
+class VersionError(Stopped):
     pass
 
 
@@ -77,11 +79,11 @@ def require_pub() -> str:
     program = shutil.which(pub_program())
     if not program:
         raise VersionError(f"no `{pub_program()}` on PATH: pubdoc signs and verifies versions with "
-                           f"publet's pub 0.6 to 0.10; install it: {PUB_INSTALL}")
+                           f"publet's pub 0.6 to 0.10; install it: {PUB_INSTALL}", Unavailable)
     first = subprocess.run([program, "--version"], capture_output=True, text=True).stdout.split("\n")[0]
     if not any(first.startswith(f"pub {v}") for v in PUB_SUPPORTED):
         raise VersionError(f"pubdoc drives pub 0.6 to 0.10, and `{program} --version` says {first!r}; "
-                           f"install it: {PUB_INSTALL}")
+                           f"install it: {PUB_INSTALL}", Unavailable)
     return program
 
 
@@ -325,23 +327,35 @@ def publet_source(doc: Doc, variant: str, number: int, approval: Approval, the_t
     }
 
 
-def publish(doc: Doc, variant: str, approval: Approval, renders: list[Render],
-            files: dict[Path, bytes], review: list[tuple[str, dict]] | None = None) -> dict:
-    """Upload `renders` (built), sign the version publet, and record it in
-    versions.yml. Returns the new index entry."""
+def ready(doc: Doc) -> settings.Settings:
+    """The doc's settings, once they name a tenant, its corpus is there and so is the pub that signs
+    in it; VersionError otherwise. approve asks before it builds anything, publish before it uploads."""
     conf = settings.of(doc.project)
     if not conf.tenant:
         raise VersionError(f"{projects.shown(doc.project.path)} names no storage tenant: set "
                            "storage: {tenant: ...} in its project.yml, or in "
-                           f"{settings.ROOT_FILE} at the repository's root")
-    corpus = conf.corpus
-    if not (corpus / "corpus.json").is_file():
-        raise VersionError(f"no corpus at {projects.shown(corpus)}: make it with `pub corpus init` there, "
-                           "and its signing key with `pub sign --generate-key --principal=human`")
+                           f"{settings.ROOT_FILE} at the repository's root", BadData)
+    if not (conf.corpus / "corpus.json").is_file():
+        raise VersionError(f"no corpus at {projects.shown(conf.corpus)}: make it with `pub corpus init` there, "
+                           "and its signing key with `pub sign --generate-key --principal=human`", NoInput)
     require_pub()
+    return conf
+
+
+def following(before: dict | None) -> int:
+    """The number of the version after `before`, the newest one."""
+    return int(before["version"]) + 1 if before else 1
+
+
+def publish(doc: Doc, variant: str, approval: Approval, renders: list[Render],
+            files: dict[Path, bytes], review: list[tuple[str, dict]] | None = None) -> dict:
+    """Upload `renders` (built), sign the version publet, and record it in
+    versions.yml. Returns the new index entry."""
+    conf = ready(doc)
+    corpus = conf.corpus
     index = read_index(doc)
     before = latest(index, variant)
-    number = int(before["version"]) + 1 if before else 1
+    number = following(before)
     rows, addresses = [], {}
     for r in renders:
         data = r.output.read_bytes()

@@ -46,7 +46,7 @@ Feature: pubdoc init sets a repository up to run this release
 
   Scenario: A project's name is its directory's, and must be a name
     When I run pubdoc "new-project" "Notes"
-    Then the exit code is 1
+    Then the exit code is 2
     And stderr mentions "'Notes' is not a project name"
 
   Scenario: init leaves a directory named pubdoc alone

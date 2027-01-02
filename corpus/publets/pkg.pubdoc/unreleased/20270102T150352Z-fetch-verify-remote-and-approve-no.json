@@ -1,0 +1,4 @@
+{
+  "category": "fixed",
+  "change": "fetch, verify --remote and approve no longer open a sign-in page where there is no terminal: they end with 77; `approve --sign-in` opens it for preview's Accept button"
+}

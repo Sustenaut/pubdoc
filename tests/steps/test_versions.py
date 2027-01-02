@@ -16,14 +16,20 @@ import sys
 
 import pytest
 import yaml
-from pytest_bdd import given, parsers, scenarios, then
+from integrations import storage_token
+from integrations.clients.sign_in import Tokens
+from pytest_bdd import given, parsers, scenarios, then, when
 
-from conftest import calls, pubdoc
+from pubdoc import storage as pubdoc_storage
+from pubdoc.cli import program
+
+from conftest import calls
 from standins import POPPLER, PUB, Engine, Storage
 
 scenarios("versions.feature")
 scenarios("compare.feature")
 scenarios("signoff.feature")
+scenarios("sign-in.feature")
 
 
 @pytest.fixture
@@ -289,13 +295,6 @@ def swap_rows(repo, claim):
     (repo / "corpus/corpus.lock").write_text(json.dumps(lock))
 
 
-@given(parsers.re(r'pubdoc (?P<args>(?:"[^"]*" ?)+?) has run$'))
-def pubdoc_ran(repo, run, env, args):
-    argv = args.strip().strip('"').split('" "')
-    done = run(pubdoc(), *argv, cwd=repo, env=env)
-    assert done.code == 0, done
-
-
 @given(parsers.parse('the newest "{layout}" render of "{doc}" is recorded at "{url}"'), target_fixture="asked")
 def recorded_at(repo, storage, layout, doc, url):
     path = repo / doc / "versions" / "versions.yml"
@@ -339,3 +338,76 @@ def publet_dated_now(repo, doc):
 @then(parsers.parse('the version publet of "{doc}" is dated "{instant}"'))
 def publet_dated(repo, doc, instant):
     assert _publet_created(repo, doc) == instant
+
+
+# The sign-in, run in this process so that it can be a stand-in: pytest gives it no terminal.
+
+@given("the repository makes candidates")
+def makes_candidates(repo, engine, storage):
+    (repo / "pubdoc.yml").write_text(f"storage: {{tenant: documents, drafts: documents-drafts, url: \"{storage.url}\"}}\n"
+                                     f"engine: {{url: \"{engine.url}\"}}\n")
+
+
+@given("the person's session has ended", target_fixture="pages")
+def session_ended(monkeypatch, env):
+    """Each sign-in page that was opened; a session that has ended needs one, where one may be."""
+    pages = []
+
+    def tokens(_sign_in, _session, start, _service=None):
+        if start is None:
+            raise storage_token.NotSignedIn("not signed in")
+        pages.append(1)
+        return Tokens(Storage.TOKEN, "a-refresh-token")
+
+    for name in ("PUBDOC_STORAGE_TOKEN", "PUBDOC_DRAFTS_READ_TOKEN", "PUBDOC_ENGINE_READ_TOKEN"):
+        env.pop(name, None)
+    monkeypatch.setattr(storage_token, "tokens", tokens)
+    monkeypatch.setattr(pubdoc_storage, "_signed_in", None)
+    return pages
+
+
+@pytest.fixture
+def in_this_process(monkeypatch, repo, env, capfd, tmp_path):
+    def go(argv):
+        for name in ("PUBDOC_STORAGE_TOKEN", "GITHUB_TOKEN"):
+            monkeypatch.delenv(name, raising=False)
+        for name, value in env.items():
+            monkeypatch.setenv(name, value)
+        monkeypatch.setenv("XDG_STATE_HOME", str(tmp_path / "state"))
+        monkeypatch.chdir(repo)
+        (tmp_path / "calls.log").unlink(missing_ok=True)
+        code = program.run(argv)
+        return code, capfd.readouterr()
+    return go
+
+
+@when("the Accept button's command runs", target_fixture="ended")
+def accept(repo, in_this_process):
+    config = yaml.safe_load((repo / "job-applications/globex/build/review-builder.yaml").read_text())
+    assert config["commit_cmd"][1:3] == ["-m", "pubdoc"], config
+    return in_this_process(config["commit_cmd"][3:])
+
+
+@when(parsers.re(r'pubdoc runs here with (?P<args>(?:"[^"]*" ?)+)$'), target_fixture="ended")
+def runs_here(in_this_process, args):
+    return in_this_process(args.strip().strip('"').split('" "'))
+
+
+@then(parsers.parse("it ended with {code:d}"))
+def ended_with(ended, code):
+    assert ended[0] == code, ended
+
+
+@then(parsers.parse('it said "{text}"'))
+def it_said(ended, text):
+    assert text in ended[1].err, ended
+
+
+@then("the sign-in page was opened")
+def page_opened(pages):
+    assert pages
+
+
+@then("no sign-in page was opened")
+def no_page(pages):
+    assert not pages

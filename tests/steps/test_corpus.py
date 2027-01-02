@@ -10,7 +10,7 @@ import sys
 import pytest
 from pytest_bdd import given, parsers, scenarios, then
 
-from conftest import calls, pubdoc
+from conftest import calls
 from standins import PUB, PUBSEC
 
 scenarios("corpus.feature")
@@ -35,13 +35,6 @@ def pub_version(env, first_line):
 def pubsec_stand_in(fakes, env):
     executable(fakes / "pubsec", PUBSEC)
     env["PUBDOC_PUBSEC"] = str(fakes / "pubsec")
-
-
-@given(parsers.re(r'pubdoc (?P<args>(?:"[^"]*" ?)+?) has run$'))
-def pubdoc_ran(repo, run, env, args):
-    argv = args.strip().strip('"').split('" "')
-    done = run(pubdoc(), *argv, cwd=repo, env=env)
-    assert done.code == 0, done
 
 
 def trusted(repo) -> str:

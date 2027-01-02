@@ -33,7 +33,10 @@ import urllib.request
 from dataclasses import dataclass, field
 from typing import Any
 
+from pubcli import Denied, No, Unavailable
+
 from . import storage
+from .errors import Stopped
 
 SCHEMA = "pubdoc-candidate/1"
 FINDINGS = "pubdoc-findings/1"
@@ -42,8 +45,17 @@ STORAGE_AUDIENCE = "storage.sustenaut.eu"
 ENGINE_AUDIENCE = "https://convergence.sustenaut.eu"
 
 
-class CandidateError(Exception):
-    pass
+class CandidateError(Stopped):
+    kind = Unavailable
+
+
+def may_ask(override: str, audience: str) -> None:
+    """Refuse where no token for `audience` can be had, before the plan. The token itself is asked
+    for when it is used, as it lasts only minutes."""
+    if not (os.environ.get(override) or (os.environ.get("ACTIONS_ID_TOKEN_REQUEST_URL")
+                                         and os.environ.get("ACTIONS_ID_TOKEN_REQUEST_TOKEN"))):
+        raise CandidateError(f"no token for {audience}: candidate runs in a GitHub Actions job with "
+                             f"id-token: write (or set {override})", Denied)
 
 
 def oidc_token(audience: str, override: str) -> str:
@@ -51,10 +63,8 @@ def oidc_token(audience: str, override: str) -> str:
     `audience` (the job needs `id-token: write`)."""
     if os.environ.get(override):
         return os.environ[override]
-    url, bearer = os.environ.get("ACTIONS_ID_TOKEN_REQUEST_URL"), os.environ.get("ACTIONS_ID_TOKEN_REQUEST_TOKEN")
-    if not url or not bearer:
-        raise CandidateError(f"no token for {audience}: candidate runs in a GitHub Actions job with "
-                             f"id-token: write (or set {override})")
+    may_ask(override, audience)
+    url, bearer = os.environ["ACTIONS_ID_TOKEN_REQUEST_URL"], os.environ["ACTIONS_ID_TOKEN_REQUEST_TOKEN"]
     sep = "&" if "?" in url else "?"
     request = urllib.request.Request(f"{url}{sep}audience={urllib.parse.quote(audience, safe='')}",
                                      headers={"Authorization": f"Bearer {bearer}"})
@@ -99,7 +109,7 @@ class Engine:
 
     def gate(self, text: str) -> dict:
         if len(text.encode("utf-8")) > PLAN_LIMIT:
-            raise CandidateError(f"a plan of {len(text.encode('utf-8'))} bytes is over the engine's {PLAN_LIMIT}")
+            raise CandidateError(f"a plan of {len(text.encode('utf-8'))} bytes is over the engine's {PLAN_LIMIT}", No)
         body = json.dumps({"kind": "gate", "plan": text, "group": self.group, "hours": self.hours}).encode()
         request = urllib.request.Request(f"{self.url}/requests", data=body, method="POST",
                                          headers={"Content-Type": "application/json",
