@@ -8,6 +8,8 @@ coverage==7.16.2
 # pubdoc's own dependencies: venv installs the checkout with --no-deps.
 pyyaml==6.0.3
 jsonschema==4.26.0
+# The command line.
+pubcli==0.3.0
 # integrations' clients: web.links for the links checker, local.tools' Caller for codespell.
 pubint @ https://github.com/Sustenaut/integrations/releases/download/v0.30.1/pubint-0.30.1-py3-none-any.whl#sha256=5c5584b55433605775be097972e7b42edef7640f37c5a8dcd7c676f90889b73e
 # The spelling checker runs codespell; the suite runs the real one, at this version.

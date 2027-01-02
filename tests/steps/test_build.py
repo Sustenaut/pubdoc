@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from pytest_bdd import given, parsers, scenarios, then
+from pytest_bdd import parsers, scenarios, then
 
 from conftest import calls
 
@@ -26,11 +26,6 @@ def typst_compiled(tmp_path, repo, source, output):
 @then("typst compiled only once")
 def typst_once(tmp_path):
     assert [tool for tool, _, _ in calls(tmp_path)].count("typst") == 1, calls(tmp_path)
-
-
-@given(parsers.parse('typst fails on "{path}"'))
-def typst_fails(repo, env, path):
-    env["PUBDOC_TEST_TYPST_FAIL"] = str(repo / path)
 
 
 @then("typst saw pubdoc's fonts alone")

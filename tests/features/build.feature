@@ -109,13 +109,13 @@ Feature: pubdoc builds every variant and layout of a doc
   Scenario: build refuses a project that does not check
     Given in "job-applications/project.yml" "{part: letter," becomes "{part: lettr,"
     When I run pubdoc "build" "job-applications/acme"
-    Then the exit code is 1
+    Then the exit code is 65
     And stderr mentions "layouts.letter-pdf.part: no part 'lettr'"
     And stderr mentions "job-applications/project.yml has 1 problem(s); see `pubdoc check`"
 
   Scenario Outline: build needs a doc or a project
     When I run pubdoc "build" "<name>"
-    Then the exit code is 1
+    Then the exit code is 2
     And stderr mentions "<message>"
 
     Examples:
@@ -126,7 +126,7 @@ Feature: pubdoc builds every variant and layout of a doc
   Scenario: Without typst build says how to get it
     Given no typst is installed
     When I run pubdoc "build" "job-applications/acme"
-    Then the exit code is 1
+    Then the exit code is 69
     And stderr mentions "no 'typst' on PATH"
 
   Scenario: A failing Curvenote stops the build
@@ -158,7 +158,7 @@ Feature: pubdoc builds every variant and layout of a doc
   Scenario: build --all with no projects says so
     Given the file "job-applications/project.yml" is gone
     When I run pubdoc "build" "--all"
-    Then the exit code is 1
+    Then the exit code is 66
     And stderr mentions "no projects here"
 
   Scenario Outline: build takes a doc or --all, not both or neither

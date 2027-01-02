@@ -4,8 +4,8 @@ to a tenant, where it is named by its SHA-256, and fetch it back.
 A token is $PUBDOC_STORAGE_TOKEN, else $GITHUB_TOKEN, else the signed-in
 storage token of the person at this machine: the one `integrations
 storage-token` keeps, from pubint in this process. The first time, and a day
-after signing in, that opens the team sign-in in a browser; then it only
-refreshes. Its access token lasts five minutes, so pubdoc keeps it four and
+after signing in, that opens the team sign-in in a browser, where one may open
+(`browser`); then it only refreshes. Its access token lasts five minutes, so pubdoc keeps it four and
 then asks again. $PUBDOC_STORAGE_TOKEN takes any token storage accepts, such
 as a workflow's OpenID Connect token. $GITHUB_TOKEN stays until storage stops
 taking GitHub tokens for its tenants, and goes with that step.
@@ -26,20 +26,32 @@ import uuid
 from importlib import metadata
 from pathlib import Path
 
+from pubcli import BadData, Denied, Failure, No, Unavailable
 
-class StorageError(Exception):
-    pass
+from .errors import Stopped
+
+
+class StorageError(Stopped):
+    kind = Unavailable
 
 
 # The signed-in access token lasts 300 s; one older than this is asked for again.
 KEEP = 240.0
 _signed_in: tuple[str, float] | None = None
+# Whether a sign-in may open a browser here. The command line says so: only where a person is at the
+# terminal, or asked for it (approve --sign-in), so a program never opens a page on someone's screen.
+browser = False
 
 
 def token() -> str:
     for name in ("PUBDOC_STORAGE_TOKEN", "GITHUB_TOKEN"):
         if os.environ.get(name):
             return os.environ[name]
+    return person()
+
+
+def person() -> str:
+    """The signed-in person's own token, asked for again once it is four minutes old."""
     global _signed_in
     now = time.monotonic()
     if _signed_in is None or now - _signed_in[1] >= KEEP:
@@ -60,13 +72,24 @@ def signed_in() -> str:
 
     sign_in = SignIn(Caller("pubdoc", "storage"), st.CLIENT, st.ISSUER)
     try:
-        found = st.tokens(sign_in, st.Session(st.state_file(), sign_in), lambda: st.in_browser(sign_in, say))
+        found = st.tokens(sign_in, st.Session(st.state_file(), sign_in),
+                          (lambda: st.in_browser(sign_in, say)) if browser else None)
     except (st.NotSignedIn, st.UnsafeFile, st.SignInFailed, IntegrationError) as e:
-        raise StorageError(f"storage sign-in: {e}") from None
+        raise StorageError(*no_sign_in("storage", "storage-token", e)) from None
     if not found.claims.get("access"):
         say(f"pubdoc: {found.claims.get('email', 'you')} holds no storage role: a controller gives one on "
             f"{st.ISSUER}/access")
     return found.access_token
+
+
+def no_sign_in(service: str, command: str, e: Exception) -> tuple[str, type[Failure]]:
+    """What to say, and the kind of failure, when the sign-in for `service` gave no token."""
+    from integrations.calls import IntegrationError
+    from integrations.storage_token import NotSignedIn
+
+    if isinstance(e, NotSignedIn):
+        return f"{service} sign-in: you are not signed in: run `integrations {command}` at a terminal", Denied
+    return f"{service} sign-in: {e}", Unavailable if isinstance(e, IntegrationError) else Denied
 
 
 def sha256(data: bytes) -> str:
@@ -148,10 +171,10 @@ def download(url: str, expected: str, base: str, auth: str | None = None) -> byt
     project names (so the token goes nowhere else), and unless its SHA-256
     is `expected`. `auth` is the token, else token()'s."""
     if not within(url, base):
-        raise StorageError(f"{url} is not in the project's storage tenant, {base}: not fetched")
+        raise StorageError(f"{url} is not in the project's storage tenant, {base}: not fetched", BadData)
     data = _request(urllib.request.Request(url), auth or token())
     if sha256(data) != expected:
-        raise StorageError(f"{url} is not the file recorded: its sha256 is {sha256(data)}, not {expected}")
+        raise StorageError(f"{url} is not the file recorded: its sha256 is {sha256(data)}, not {expected}", No)
     return data
 
 
@@ -159,7 +182,7 @@ def delete(url: str, base: str, auth: str) -> None:
     """Remove the file at `url` (a draft, once its version is signed), refused unless it is
     under `base`, so the token goes nowhere else."""
     if not within(url, base):
-        raise StorageError(f"{url} is not in {base}: not deleted")
+        raise StorageError(f"{url} is not in {base}: not deleted", BadData)
     _request(urllib.request.Request(url, method="DELETE"), auth)
 
 

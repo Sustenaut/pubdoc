@@ -215,8 +215,36 @@ Run from anywhere in the repository; paths are relative to where you are:
 ./pubdoc new-project <path> [--purpose "..."]           # a project.yml and a first doc
 ./pubdoc linkedin <file.md>                             # a CV as plain text for LinkedIn
 ./pubdoc review --automatic [doc...]                    # run the docs' automatic review steps
-./pubdoc candidate [doc...] [--since COMMIT]            # on main: drafts and gates for reviewers
+./pubdoc candidate [doc...] [--since COMMIT] --yes      # on main: drafts and gates for reviewers
 ```
+
+`pubdoc --help` lists them, and `pubdoc --describe` prints each as JSON with what it takes,
+what it writes and who it is for. An LLM may run any but these:
+
+- `approve`, `corpus init` and `preview` are a person's: they sign with the person's key, or make
+  it. `preview` counts because its page has an Accept button that runs `approve`.
+- `open` is a person's, as it serves until it is stopped; `build` gives the same pages as files.
+- `candidate` is for the docs workflow on main alone, and is left out of the help.
+
+`approve`, `corpus init` and `candidate` show their plan and ask once before they change anything.
+`--yes` is the yes where there is no terminal, and `--dry-run` stops after the plan. `init` and
+`new-project` take `--check`, which writes nothing and ends with 1 when they would.
+
+`fetch`, `verify --remote` and `approve` read storage with your own sign-in. Once it has ended they
+open its page in a browser, but only from a terminal: anywhere else they end with 77, and
+`integrations storage-token` (or `engine-token`, for the gates) at a terminal signs you in.
+`approve --sign-in` opens the page without one; it is for Accept, whose person is there.
+
+| Exit code | What it says |
+|---|---|
+| 1 | no: a doc does not check, build, review or verify, two PDFs differ, the gates given do not approve the doc, or `--check` found something to write |
+| 2 | the command line is wrong: no such doc, variant, layout or checker, or not a date |
+| 65 | a project.yml, doc.yml or pubdoc.yml is wrong where the command needs it (`check` itself answers 1) |
+| 66 | no project, file or version there |
+| 69 | a tool is missing (typst, node, pub, poppler, review-builder), or storage or the engine refused or did not answer (`verify --remote` counts a render it can't read as a problem, and answers 1) |
+| 77 | a yes or a sign-in was needed, or whoever asks may not approve |
+
+Results go to stdout; what Curvenote, typst and pubsec say goes to stderr.
 
 `review --automatic` runs every checker a doc's review steps name (in
 `project.yml`, and any a `doc.yml` adds), each once, for the docs named, or
@@ -240,7 +268,7 @@ checker of each doc's (repeat for more): a nightly job's `--only links`.
 `--advisory CHECKER` says that checker's findings as notes and counts it
 `passed (advisory)`: a pull request's `--advisory links`, whose answer depends
 on the world (a host down or refusing a datacenter's address), not on the
-change. `--json FILE` also writes each result as a JSON line (doc, checker,
+change. `--json-file FILE` also writes each result as a JSON line (doc, checker,
 version, status, findings, notes, advisory, when, pubdoc's version): a fact
 for a history kept elsewhere, such as observability's. A fact is the checker's
 own verdict: an advisory checker that found something is `failed` there, with
@@ -279,7 +307,7 @@ any did.
 `preview` acts on one PDF render; leave out the variant and layout when
 the doc has only one. It writes review-builder's configuration into
 `<doc>/build/review-builder.yaml` and runs it there; its Accept button runs
-`approve` for that variant.
+`approve --yes --sign-in` for that variant: pressing it is the yes.
 
 ## Candidates
 
@@ -303,7 +331,7 @@ A gate's plan is JSON naming only identities and SHA-256s (`pubdoc-candidate/1`:
 project, doc, variant, commit, each render's layout, name, sha256 and address,
 each checker's status, and the findings' sha256 and address), so the bytes a
 reviewer opens are the bytes named, and the plan's SHA-256 is the candidate's
-id. `--json FILE` writes the candidates, their plans and gate ids. Both writes
+id. `--json-file FILE` writes the candidates, their plans and gate ids. Both writes
 go with the job's own GitHub OIDC token (the job needs `id-token: write`): one
 for storage, which takes drafts from the docs workflow on main alone, and one
 for the engine. `$PUBDOC_DRAFTS_TOKEN` and `$PUBDOC_ENGINE_TOKEN` stand in for
@@ -316,7 +344,7 @@ with a human review step is approved only on its reviewers' sign-off:
 `pubdoc approve <project>/<doc> --gate ID [--gate ID ...]`, each a gate its candidate
 opened (the candidate run names them, as does the engine's approvals page). approve
 reads each gate with your own engine token (`integrations engine-token`'s, from the
-sign-in's client `convergence-cli`, signing you in when needed), and refuses unless:
+sign-in's client `convergence-cli`), and refuses unless:
 
 - every gate is of the configured group, its plan is the one its SHA-256 names, and
   is a candidate of this doc, and none was declined;
@@ -388,7 +416,7 @@ corpus: {path: corpus}                          # from the project: <project>/co
 Storage takes `$PUBDOC_STORAGE_TOKEN`, else `$GITHUB_TOKEN`, else your
 signed-in storage token: the session `integrations storage-token` keeps,
 which pubdoc refreshes itself. The first time, and a day after signing in,
-it opens the team sign-in in a browser. Your account needs the tenant's
+it opens the team sign-in in a browser, from a terminal (Usage). Your account needs the tenant's
 storage role (for documents, `storage-documents`). `$GITHUB_TOKEN` goes once
 storage stops taking GitHub tokens. Signing and
 verifying need publet's `pub` 0.6 to 0.10 (`cargo install --locked --git
@@ -450,7 +478,7 @@ make functional    # the Gherkin suite in tests/features/
 ```
 
 The suite runs pubdoc against stand-ins for npx and typst, so it needs
-neither. pubdoc's own dependencies (PyYAML and jsonschema) are
+neither. pubdoc's own dependencies (pubcli, pubint, PyYAML and jsonschema) are
 ranges in `pyproject.toml`, as a package's are, and pinned with hashes for
 the suite in `tests/requirements.lock`. SonarQube Cloud reads no lock in that
 format, so `pubrules.json` turns off its "no lock file beside

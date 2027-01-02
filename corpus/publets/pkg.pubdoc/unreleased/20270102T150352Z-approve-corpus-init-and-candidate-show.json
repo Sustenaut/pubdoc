@@ -1,0 +1,4 @@
+{
+  "category": "changed",
+  "change": "approve, corpus init and candidate show their plan and ask once; `--yes` is the yes without a terminal, so a workflow's candidate needs it, and `--dry-run` stops after the plan"
+}

@@ -32,17 +32,17 @@ Feature: pubdoc lists projects, and previews one PDF render
 
   Scenario: variants needs one doc, not a project
     When I run pubdoc "variants" "job-applications"
-    Then the exit code is 1
+    Then the exit code is 2
     And stderr mentions "job-applications is a project; name one of its docs: job-applications/acme, job-applications/globex"
 
   Scenario: With several PDF renders, preview says which there are
     When I run pubdoc "preview" "job-applications/globex"
-    Then the exit code is 1
+    Then the exit code is 2
     And stderr mentions "job-applications/globex has 2 PDF renders (engineering cv-pdf, engineering letter-pdf); name the variant and layout"
 
   Scenario: A render the doc does not have is refused
     When I run pubdoc "preview" "job-applications/globex" "research" "cv-pdf"
-    Then the exit code is 1
+    Then the exit code is 2
     And stderr mentions "job-applications/globex has no PDF layout for research and cv-pdf"
 
   Scenario: preview runs review-builder in the doc's build/, on the port given

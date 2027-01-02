@@ -15,14 +15,18 @@ import tempfile
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from pubcli import BadData, Unavailable
+
+from .errors import Stopped
+
 DPI = 72
 # A pixel differs when its grey level moves by more than this, out of 255:
 # anti-aliasing noise stays under it, a moved glyph or a new colour does not.
 THRESHOLD = 40
 
 
-class CompareError(Exception):
-    pass
+class CompareError(Stopped):
+    kind = BadData
 
 
 @dataclass
@@ -53,7 +57,7 @@ class Report:
 def tool(name: str) -> str:
     found = shutil.which(name)
     if not found:
-        raise CompareError(f"no '{name}' on PATH; install poppler (apt install poppler-utils)")
+        raise CompareError(f"no '{name}' on PATH; install poppler (apt install poppler-utils)", Unavailable)
     return found
 
 

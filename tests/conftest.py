@@ -24,6 +24,7 @@ echo "$(basename "$0")|$PWD|$*" >> "{log}"
 {body}
 """
 NPX = ('echo "$TYPST_IGNORE_SYSTEM_FONTS|$TYPST_FONT_PATHS" >> "$PUBDOC_TEST_LOG.typst-env"\n'
+       'echo "curvenote says it built"\n'
        'if [ -n "$PUBDOC_TEST_FAIL" ]; then exit 3; fi\n'
        'if [ -n "$PUBDOC_TEST_NPX_WARN" ]; then echo "$PUBDOC_TEST_NPX_WARN" >&2; fi\n')
 # typst compile [--creation-timestamp N] SOURCE OUTPUT: the output names
@@ -139,6 +140,23 @@ def curvenote_fails(env):
 def run_pubdoc(repo, run, env, args, where):
     argv = args.strip().strip('"').split('" "')
     return run(pubdoc(), *argv, cwd=repo / (where or ""), env=env)
+
+
+@given(parsers.parse('typst fails on "{path}"'))
+def typst_fails(repo, env, path):
+    env["PUBDOC_TEST_TYPST_FAIL"] = str(repo / path)
+
+
+@then("nothing was built")
+def nothing_built(tmp_path):
+    assert not [c for c in calls(tmp_path) if c[0] == "npx" or (c[0] == "typst" and c[2].startswith("compile"))]
+
+
+@given(parsers.re(r'pubdoc (?P<args>(?:"[^"]*" ?)+?) has run$'))
+def pubdoc_ran(repo, run, env, args):
+    argv = args.strip().strip('"').split('" "')
+    done = run(pubdoc(), *argv, cwd=repo, env=env)
+    assert done.code == 0, done
 
 
 @then(parsers.parse('"{path}" exists'))

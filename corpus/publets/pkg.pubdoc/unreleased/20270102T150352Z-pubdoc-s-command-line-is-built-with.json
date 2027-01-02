@@ -1,0 +1,4 @@
+{
+  "category": "changed",
+  "change": "pubdoc's command line is built with pubcli, and needs Python 3.11: `--describe` lists each command with what it writes and who it is for, results go to stdout and what the tools say to stderr, and the exit code says what stopped it (README)"
+}

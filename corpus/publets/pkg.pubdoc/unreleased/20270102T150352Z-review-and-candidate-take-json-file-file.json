@@ -1,0 +1,4 @@
+{
+  "category": "changed",
+  "change": "review and candidate take `--json-file FILE`, not `--json FILE`"
+}

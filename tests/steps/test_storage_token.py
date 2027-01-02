@@ -26,7 +26,7 @@ def sign_in(monkeypatch):
     """The stand-in sign-in: what it gives, or the failure it raises, and how often it was asked."""
     state = {"asked": 0, "gives": None, "fails": None}
 
-    def tokens(sign_in, session, start):
+    def tokens(sign_in, session, start, service=None):
         state["asked"] += 1
         if state["fails"]:
             raise storage_token.SignInFailed(state["fails"])

@@ -1,0 +1,4 @@
+{
+  "category": "fixed",
+  "change": "corpus init stops before it makes a key when it cannot declare that key"
+}
