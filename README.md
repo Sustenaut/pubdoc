@@ -20,6 +20,22 @@ is a change there, not a pubdoc release.
 [docs/design.md](docs/design.md) explains how each piece works and the
 MyST and Typst behaviour it works around.
 
+## Installing
+
+<!-- pubrules:begin install -->
+
+From PyPI:
+
+```sh
+pip install pubdocrules
+```
+
+It installs the command `pubdoc`.
+
+<!-- pubrules:end install -->
+
+In a repository of documents, install it as [Set up a repository](#set-up-a-repository) says.
+
 ## Requirements
 
 - [uv](https://docs.astral.sh/uv/), which runs pubdoc's wheel.
@@ -502,7 +518,38 @@ gitignored): it sets `version` in `pyproject.toml`, signs the release and
 opens its pull request. Merging that tags `vX.Y.Z` and makes the release,
 and `wheel.yml` then attaches `pubdocrules-X.Y.Z-py3-none-any.whl` and uploads it to PyPI as pubdocrules.
 
-## License
+## Versioning
 
-Apache-2.0. The fonts in `src/pubdoc/fonts/` keep their own licences,
-beside them.
+<!-- pubrules:begin versioning -->
+
+pubrel works out each release's version from what changed since the last one. From 1.0, a change that breaks what users rely on raises the major version, an addition the minor version and a fix the patch version. Below 1.0 each moves one place: at `0.y.z`, a break raises `y`, and anything else raises `z`.
+
+What each release changed is in [`CHANGELOG.md`](https://github.com/Sustenaut/pubdoc/blob/main/CHANGELOG.md).
+
+<!-- pubrules:end versioning -->
+
+## Minimum Python version
+
+<!-- pubrules:begin minimum -->
+
+The oldest Python version it runs on is `requires-python` in [`pyproject.toml`](https://github.com/Sustenaut/pubdoc/blob/main/pyproject.toml).
+
+<!-- pubrules:end minimum -->
+
+## Security
+
+<!-- pubrules:begin security -->
+
+Please report a vulnerability [privately](https://github.com/Sustenaut/pubdoc/security/advisories/new), not in a public issue. [`SECURITY.md`](https://github.com/Sustenaut/pubdoc/blob/main/SECURITY.md) says what is checked, and what it doesn't protect against.
+
+<!-- pubrules:end security -->
+
+## Licence
+
+<!-- pubrules:begin licence -->
+
+Licensed under Apache-2.0: see [`LICENSE`](https://github.com/Sustenaut/pubdoc/blob/main/LICENSE).
+
+<!-- pubrules:end licence -->
+
+The fonts in `src/pubdoc/fonts/` keep their own licences, beside them.
